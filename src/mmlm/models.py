@@ -33,7 +33,7 @@ from mmlm.ratings import (
     massey_aggregate,
     massey_log_mean,
 )
-from mmlm.winner2026 import winner2026_model
+from mmlm.winner2026 import WinnerXGB, winner2026_model, winner_features
 from mmlm.womens import (
     CalibratedLogistic,
     GenderSplitModel,
@@ -357,12 +357,6 @@ def prefixed(builder: FeatureBuilder, tag: str) -> FeatureBuilder:
     return build
 
 
-def _fit_component(model, x: pd.DataFrame, y: np.ndarray, margin: np.ndarray):
-    if getattr(model, "uses_margin", False):
-        return model.fit(x, y, margin=margin)
-    return model.fit(x, y)
-
-
 @dataclass
 class BlendModel:
     """A weighted mean of the probabilities of two models: w * p0 + (1 - w) * p1.
@@ -375,20 +369,31 @@ class BlendModel:
     and predict t. The w on `weight_grid` with the lowest Brier score over these
     out-of-fold predictions wins. With fewer than two training seasons, w is
     `default_weight`. Then both components train on all training rows.
+
+    `spaces` lists the spaces the blend may mix in. SPACE_PROB mixes probabilities.
+    SPACE_LOGIT mixes log-odds, then maps the result back to a probability. With more than
+    one space, the fit chooses the (space, w) pair with the lowest out-of-fold Brier score.
+    Ties go to the earlier space and to the smaller w. With no out-of-fold rows, the space
+    is the first in `spaces`.
     """
 
     name: str
     components: tuple
     weight_grid: tuple = tuple(np.round(np.linspace(0.0, 1.0, 21), 2))
     default_weight: float = 0.5
+    spaces: tuple[str, ...] = ("prob",)
     uses_margin: bool = True
     uses_season: bool = True
     weight_: float = field(default=float("nan"), repr=False)
+    space_: str = field(default="", repr=False)
     _models: list = field(default=None, repr=False)
 
     def __post_init__(self):
         if len(self.components) != 2:
             raise ValueError("A blend needs exactly two component model factories.")
+        unknown = [sp for sp in self.spaces if sp not in BLEND_SPACES]
+        if not self.spaces or unknown:
+            raise ValueError(f"Unknown blend spaces {unknown}. Use some of {BLEND_SPACES}.")
         self.builders = [
             prefixed(b, self._tag(i)) for i, f in enumerate(self.components) for b in f().builders
         ]
@@ -402,9 +407,10 @@ class BlendModel:
         cols = [c for c in x.columns if c.startswith(tag)]
         return x[cols].rename(columns=lambda c: c[len(tag) :])
 
-    def _fit_all(self, x, y, margin) -> list:
+    def _fit_all(self, x, y, margin, season) -> list:
         return [
-            _fit_component(f(), self._cols(x, i), y, margin) for i, f in enumerate(self.components)
+            _fit_any(f(), self._cols(x, i), y, margin, season)
+            for i, f in enumerate(self.components)
         ]
 
     def _probs(self, models, x) -> list[np.ndarray]:
@@ -416,21 +422,44 @@ class BlendModel:
         for t in sorted(set(season.tolist()))[1:]:
             tr, te = season < t, season == t
             check_train_seasons(season[tr], t)
-            models = self._fit_all(x[tr], y[tr], margin[tr])
+            models = self._fit_all(x[tr], y[tr], margin[tr], season[tr])
             oof_p.append(np.column_stack(self._probs(models, x[te])))
             oof_y.append(y[te])
+        self.space_, self.weight_ = self.spaces[0], self.default_weight
         if oof_p:
             p, yy = np.vstack(oof_p), np.concatenate(oof_y)
-            losses = [brier(w * p[:, 0] + (1 - w) * p[:, 1], yy) for w in self.weight_grid]
-            self.weight_ = float(self.weight_grid[int(np.argmin(losses))])
-        else:
-            self.weight_ = self.default_weight
-        self._models = self._fit_all(x, y, margin)
+            best = np.inf
+            for sp in self.spaces:
+                for w in self.weight_grid:
+                    loss = brier(mix(sp, float(w), p[:, 0], p[:, 1]), yy)
+                    if loss < best - 1e-12:
+                        best, self.space_, self.weight_ = loss, sp, float(w)
+        self._models = self._fit_all(x, y, margin, season)
         return self
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
         p0, p1 = self._probs(self._models, x)
-        return self.weight_ * p0 + (1.0 - self.weight_) * p1
+        return mix(self.space_, self.weight_, p0, p1)
+
+
+SPACE_PROB, SPACE_LOGIT = "prob", "logit"
+BLEND_SPACES = (SPACE_PROB, SPACE_LOGIT)
+LOGIT_EPS = 1e-6
+
+
+def mix(space: str, w: float, p0: np.ndarray, p1: np.ndarray) -> np.ndarray:
+    """Return the weighted mean w * p0 + (1 - w) * p1 in probability or log-odds space.
+
+    In SPACE_LOGIT, the probabilities are clipped to [LOGIT_EPS, 1 - LOGIT_EPS] first.
+    """
+    p0, p1 = np.asarray(p0, dtype=float), np.asarray(p1, dtype=float)
+    if space == SPACE_PROB:
+        return w * p0 + (1.0 - w) * p1
+    if space == SPACE_LOGIT:
+        q0, q1 = (np.clip(p, LOGIT_EPS, 1.0 - LOGIT_EPS) for p in (p0, p1))
+        z = w * np.log(q0 / (1.0 - q0)) + (1.0 - w) * np.log(q1 / (1.0 - q1))
+        return 1.0 / (1.0 + np.exp(-z))
+    raise ValueError(f"Unknown blend space {space!r}. Use one of {BLEND_SPACES}.")
 
 
 def blend_ratings_margin() -> BlendModel:
@@ -694,6 +723,35 @@ def combo_v2() -> GenderSplitModel:
     return combo_v2_variant("combo_v2")
 
 
+# combo_v3: per gender, a nested forward-only blend of the combo_v1 model and the
+# winner2026 model. combo_v3 chooses the space and the weight together. The _prob and
+# _logit variants fix the space.
+def _winner(gender: str) -> WinnerXGB:
+    return WinnerXGB(
+        name="winner2026_model", builders=[seed_number, winner_features], gender=gender
+    )
+
+
+def combo_v3_variant(name: str, spaces: tuple[str, ...]) -> GenderSplitModel:
+    base = {"M": blend_sym_margin_ratings, "W": womens_margin_cal}
+    return GenderSplitModel(
+        name=name,
+        by_gender={
+            g: partial(
+                BlendModel,
+                name=f"{name}_{g}",
+                components=(base[g], partial(_winner, g)),
+                spaces=spaces,
+            )
+            for g in ("M", "W")
+        },
+    )
+
+
+def combo_v3() -> GenderSplitModel:
+    return combo_v3_variant("combo_v3", (SPACE_PROB, SPACE_LOGIT))
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -724,4 +782,7 @@ MODELS = {
     "combo_v2_no_qw": lambda: combo_v2_variant("combo_v2_no_qw", qw=False),
     "combo_v2_no_cal": lambda: combo_v2_variant("combo_v2_no_cal", cal=False),
     "combo_v2_no_wblend": lambda: combo_v2_variant("combo_v2_no_wblend", women_blend=False),
+    "combo_v3": combo_v3,
+    "combo_v3_prob": lambda: combo_v3_variant("combo_v3_prob", (SPACE_PROB,)),
+    "combo_v3_logit": lambda: combo_v3_variant("combo_v3_logit", (SPACE_LOGIT,)),
 }
