@@ -45,3 +45,25 @@ leave-one-season-out. The model weights for held-out season S are fit on tournam
 of other seasons, which include later seasons. The features obey the cutoff. The model
 weights can still carry a small amount of information from after season S. A forward-only
 backtest (train on seasons before S only) would remove this. Nobody built it on that date.
+
+## Forward-only backtest (2026-12-02)
+
+As of `mccomark21/March-Machine-Learning-Mania@d78d554` (2026-12-02), the default backtest
+is forward-only. This entry supersedes the leave-one-season-out claim in "Known limit" above.
+That claim was true at `224dd5e`.
+
+- To score season S, the harness trains only on backtest seasons before S.
+- `mmlm.harness.train_rows` selects the training rows of each fold. It calls
+  `check_train_seasons`, which raises `LeakError` if a training row is from season S. In
+  forward mode, it also raises `LeakError` if a training row is from a season after S.
+- `mmlm.submission.write_submission` calls `check_train_seasons` for the target year.
+- The first backtest season has no earlier training season, so forward mode gives it no score.
+- `backtest --holdout-season S` scores only season S. It trains on the backtest seasons
+  before S. The features of S come from the pre-cutoff snapshot of S. The command raises an
+  error if the data has no tournament results for S.
+- `backtest --leave-one-season-out` keeps the old mode as an explicit opt-in. That mode
+  never trains on season S, but it trains on later seasons. Do not use its scores to compare
+  against a Kaggle leaderboard.
+- `experiments/results.csv` records the mode of each run in the `backtest_mode` column.
+- `tests/test_forward_only.py` runs a spy model on synthetic data. The spy decodes the season
+  of each training row and proves that every fold trains only on seasons before S.

@@ -39,7 +39,7 @@ def cmd_download(cfg) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from mmlm.harness import backtest, log_result, summarize
+    from mmlm.harness import FORWARD, LOSO, backtest, log_result, summarize, unscored_lines
     from mmlm.models import MODELS
     from mmlm.submission import validate, write_submission
 
@@ -48,6 +48,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--year", type=int, default=None, help="Config year. Default: latest.")
     p.add_argument("--model", default="baseline", choices=sorted(MODELS))
     p.add_argument("--no-log", action="store_true", help="Do not append to results.csv.")
+    p.add_argument(
+        "--leave-one-season-out",
+        action="store_true",
+        help="Backtest only. Also train on seasons after the scored season. Default: forward-only.",
+    )
+    p.add_argument(
+        "--holdout-season",
+        type=int,
+        default=None,
+        help="Backtest only. Score only this season. Train on the backtest seasons before it.",
+    )
     p.add_argument("--file", type=Path, help="Submission file for the validate command.")
     a = p.parse_args(argv)
     cfg = load_config(a.year)
@@ -65,10 +76,15 @@ def main(argv: list[str] | None = None) -> int:
     raws = {g: load_raw(cfg, g) for g in cfg.genders}
     factory = MODELS[a.model]
     if a.command == "backtest":
-        result = backtest(cfg, raws, factory)
+        if a.leave_one_season_out and a.holdout_season is not None:
+            p.error("Use --holdout-season or --leave-one-season-out, not both.")
+        mode = LOSO if a.leave_one_season_out else FORWARD
+        result = backtest(cfg, raws, factory, mode=mode, holdout_season=a.holdout_season)
         for g, d in result["scores"].items():
             for s, v in d.items():
                 print(f"{g} {s}: {v:.5f}")
+        for line in unscored_lines(result):
+            print(line)
         print(summarize(result))
         if not a.no_log:
             log_result(cfg, result)

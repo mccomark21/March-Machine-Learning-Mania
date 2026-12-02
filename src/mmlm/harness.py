@@ -1,4 +1,9 @@
-"""Leave-one-season-out backtest. Scores Brier on actual NCAA tournament games."""
+"""Forward-only backtest. Scores Brier on actual NCAA tournament games.
+
+To score season S, the default mode trains only on seasons before S. The opt-in mode
+"loso" (leave one season out) also trains on seasons after S. No mode trains on season S.
+`train_rows` enforces both rules and raises LeakError if a fold breaks them.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +19,7 @@ import pandas as pd
 from mmlm.config import REPO_ROOT, CompetitionConfig
 from mmlm.data import RawData
 from mmlm.features import build_team_features, pair_features
-from mmlm.snapshot import make_snapshot
+from mmlm.snapshot import LeakError, make_snapshot
 
 RESULTS_CSV = REPO_ROOT / "experiments" / "results.csv"
 RESULTS_FIELDS = [
@@ -22,6 +27,7 @@ RESULTS_FIELDS = [
     "git_commit",
     "config_year",
     "model",
+    "backtest_mode",
     "mean_brier",
     "mean_brier_M",
     "mean_brier_W",
@@ -49,24 +55,106 @@ def brier(p: np.ndarray, y: np.ndarray) -> float:
     return float(np.mean((np.asarray(p) - np.asarray(y)) ** 2))
 
 
-def backtest(cfg: CompetitionConfig, raws: dict[str, RawData], model_factory) -> dict:
-    """Return the Brier score per gender and season. Each fold trains on all other seasons."""
-    seasons = cfg.backtest_seasons()
+FORWARD = "forward"
+LOSO = "loso"
+MODES = (FORWARD, LOSO)
+
+
+def check_train_seasons(train_seasons, score_season: int, mode: str = FORWARD) -> None:
+    """Raise LeakError if the training seasons break the rule of `mode` for season S."""
+    seasons = {int(s) for s in train_seasons}
+    if score_season in seasons:
+        raise LeakError(f"Fold {score_season}: training rows include season {score_season}.")
+    later = sorted(s for s in seasons if s > score_season)
+    if mode != LOSO and later:
+        raise LeakError(f"Fold {score_season}: forward-only training includes seasons {later}.")
+
+
+def train_rows(data: pd.DataFrame, score_season: int, mode: str = FORWARD) -> pd.DataFrame:
+    """Return the training rows for the fold that scores `score_season`.
+
+    Raise LeakError if a row from season S is in the result. In forward mode, also raise
+    LeakError if a row from a season after S is in the result.
+    """
+    if mode == FORWARD:
+        train = data[data.season < score_season]
+    elif mode == LOSO:
+        train = data[data.season != score_season]
+    else:
+        raise ValueError(f"Unknown backtest mode {mode!r}. Use one of {MODES}.")
+    check_train_seasons(train.season, score_season, mode)
+    return train
+
+
+def fit_and_score(model_factory, data: pd.DataFrame, score_season: int, mode: str):
+    """Fit one fold and return its Brier score. Return None if the fold has no rows to fit."""
+    test = data[data.season == score_season]
+    train = train_rows(data, score_season, mode)
+    if test.empty or train.empty:
+        return None
+    feat_cols = [c for c in data.columns if c not in ("y", "season")]
+    m = model_factory().fit(train[feat_cols], train.y.to_numpy())
+    return brier(m.predict(test[feat_cols]), test.y.to_numpy())
+
+
+def backtest(
+    cfg: CompetitionConfig,
+    raws: dict[str, RawData],
+    model_factory,
+    mode: str = FORWARD,
+    holdout_season: int | None = None,
+) -> dict:
+    """Return the Brier score per gender and season.
+
+    With no `holdout_season`, score each backtest season. In forward mode, the first
+    backtest season has no earlier training season, so it gets no score.
+    With `holdout_season` S, score only S. Train on the backtest seasons before S.
+    The features of S come from the pre-cutoff snapshot of S, as for every season.
+    """
+    if mode not in MODES:
+        raise ValueError(f"Unknown backtest mode {mode!r}. Use one of {MODES}.")
+    pool = cfg.backtest_seasons()
+    scored = pool
+    if holdout_season is not None:
+        if mode != FORWARD:
+            raise ValueError("A holdout season works only in forward mode.")
+        earlier = [s for s in pool if s < holdout_season]
+        if not earlier:
+            raise ValueError(
+                f"No backtest season comes before holdout season {holdout_season}. "
+                "The model has no data to train on."
+            )
+        scored = [holdout_season]
+        pool = earlier + [holdout_season]
     scores: dict[str, dict[int, float]] = {}
+    unscored: dict[str, list[int]] = {}
     name = model_factory().name
     for gender, raw in raws.items():
+        if holdout_season is not None and not (raw.tourney.Season == holdout_season).any():
+            raise ValueError(
+                f"The {gender} data has no tournament results for season {holdout_season}."
+            )
         builders = model_factory().builders
-        frames = [season_games(raw, s, cfg.selection_sunday_cutoff, builders) for s in seasons]
+        frames = [season_games(raw, s, cfg.selection_sunday_cutoff, builders) for s in pool]
         data = pd.concat(frames, ignore_index=True)
-        feat_cols = [c for c in data.columns if c not in ("y", "season")]
         scores[gender] = {}
-        for s in seasons:
-            train, test = data[data.season != s], data[data.season == s]
-            if test.empty:
-                continue
-            m = model_factory().fit(train[feat_cols], train.y.to_numpy())
-            scores[gender][s] = brier(m.predict(test[feat_cols]), test.y.to_numpy())
-    return {"model": name, "scores": scores}
+        unscored[gender] = []
+        for s in scored:
+            score = fit_and_score(model_factory, data, s, mode)
+            if score is None:
+                unscored[gender].append(s)
+            else:
+                scores[gender][s] = score
+    return {"model": name, "mode": mode, "scores": scores, "unscored": unscored}
+
+
+def unscored_lines(result: dict) -> list[str]:
+    """Return one line per season that the backtest did not score, with the reason."""
+    return [
+        f"{g} {s}: no score, because no earlier season has training rows."
+        for g, seasons in result.get("unscored", {}).items()
+        for s in seasons
+    ]
 
 
 def summarize(result: dict) -> dict:
@@ -97,14 +185,22 @@ def git_commit() -> str:
 
 
 def log_result(cfg: CompetitionConfig, result: dict, path: Path = RESULTS_CSV) -> dict:
-    """Append one row to the experiment log and return the row."""
+    """Append one row to the experiment log and return the row.
+
+    Raise ValueError if the result has no score. The log never gets a NaN mean_brier.
+    """
+    if not any(result["scores"].values()):
+        raise ValueError("The backtest result has no score. Nothing was written to the log.")
     summary = summarize(result)
+    if np.isnan(summary["mean_brier"]):
+        raise ValueError("The mean Brier score is NaN. Nothing was written to the log.")
     per_season = {f"{g}{s}": round(v, 5) for g, d in result["scores"].items() for s, v in d.items()}
     row = {
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "config_year": cfg.year,
         "model": result["model"],
+        "backtest_mode": result.get("mode", FORWARD),
         **{k: round(v, 5) for k, v in summary.items()},
         "per_season_brier": json.dumps(per_season),
     }

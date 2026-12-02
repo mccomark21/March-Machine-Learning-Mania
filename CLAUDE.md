@@ -11,7 +11,8 @@ Use `python -m` forms.
 ```
 uv sync
 uv run python -m mmlm download --year 2026   # needs accepted competition rules on Kaggle
-uv run python -m mmlm backtest --year 2026   # appends one row to experiments/results.csv
+uv run python -m mmlm backtest --year 2026   # forward-only; appends one row to experiments/results.csv
+uv run python -m mmlm backtest --year 2026 --holdout-season 2026   # score 2026 only, train on earlier seasons
 uv run python -m mmlm submit --year 2026     # writes submissions/<year>/<model>.csv, no upload
 uv run python -m mmlm validate --year 2026 --file submissions/2026/baseline.csv
 uv run python -m pytest
