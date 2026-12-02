@@ -39,7 +39,16 @@ def cmd_download(cfg) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from mmlm.harness import FORWARD, LOSO, backtest, log_result, summarize, unscored_lines
+    from mmlm.harness import (
+        ALL_GAMES,
+        FORWARD,
+        LOSO,
+        NO_FIRST_FOUR,
+        backtest,
+        log_result,
+        summarize,
+        unscored_lines,
+    )
     from mmlm.models import MODELS
     from mmlm.submission import validate, write_submission
 
@@ -58,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=None,
         help="Backtest only. Score only this season. Train on the backtest seasons before it.",
+    )
+    p.add_argument(
+        "--exclude-first-four",
+        action="store_true",
+        help="Backtest only. Leave First Four (play-in) games out of the score.",
     )
     p.add_argument("--file", type=Path, help="Submission file for the validate command.")
     a = p.parse_args(argv)
@@ -79,7 +93,10 @@ def main(argv: list[str] | None = None) -> int:
         if a.leave_one_season_out and a.holdout_season is not None:
             p.error("Use --holdout-season or --leave-one-season-out, not both.")
         mode = LOSO if a.leave_one_season_out else FORWARD
-        result = backtest(cfg, raws, factory, mode=mode, holdout_season=a.holdout_season)
+        game_set = NO_FIRST_FOUR if a.exclude_first_four else ALL_GAMES
+        result = backtest(
+            cfg, raws, factory, mode=mode, holdout_season=a.holdout_season, game_set=game_set
+        )
         for g, d in result["scores"].items():
             for s, v in d.items():
                 print(f"{g} {s}: {v:.5f}")

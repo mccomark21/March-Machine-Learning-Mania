@@ -9,6 +9,8 @@ import pandas as pd
 
 from mmlm.config import CompetitionConfig
 
+OPTIONAL_FILES = ("teams", "massey")
+
 
 @dataclass(frozen=True)
 class RawData:
@@ -18,12 +20,16 @@ class RawData:
     regular_season: pd.DataFrame
     tourney: pd.DataFrame
     seeds: pd.DataFrame
+    # Massey ordinals. Kaggle publishes them for men only, so this is None for women.
+    massey: pd.DataFrame | None = None
 
 
 def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -> RawData:
     raw_dir = Path(raw_dir or cfg.raw_dir)
     files = cfg.genders[gender]
-    missing = [f for k, f in files.items() if k != "teams" and not (raw_dir / f).exists()]
+    missing = [
+        f for k, f in files.items() if k not in OPTIONAL_FILES and not (raw_dir / f).exists()
+    ]
     if missing:
         raise FileNotFoundError(
             f"Missing data files in {raw_dir}: {missing}. "
@@ -34,4 +40,7 @@ def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -
         regular_season=pd.read_csv(raw_dir / files["regular_season"]),
         tourney=pd.read_csv(raw_dir / files["tourney"]),
         seeds=pd.read_csv(raw_dir / files["seeds"]),
+        massey=pd.read_csv(raw_dir / files["massey"])
+        if "massey" in files and (raw_dir / files["massey"]).exists()
+        else None,
     )

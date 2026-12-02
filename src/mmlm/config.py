@@ -18,6 +18,7 @@ class CompetitionConfig:
     kaggle_slug: str
     metric: str
     selection_sunday_cutoff: int
+    first_tournament_daynum: int
     submission: dict[str, Any]
     genders: dict[str, dict[str, str]]
     backtest: dict[str, Any]
@@ -50,6 +51,7 @@ def load_config(year: int | None = None, path: Path | None = None) -> Competitio
         kaggle_slug=data["kaggle_slug"],
         metric=data["metric"],
         selection_sunday_cutoff=int(data["selection_sunday_cutoff"]),
+        first_tournament_daynum=int(data["first_tournament_daynum"]),
         submission=data["submission"],
         genders=data["genders"],
         backtest=data["backtest"],

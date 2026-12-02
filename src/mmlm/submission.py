@@ -11,7 +11,7 @@ import pandas as pd
 from mmlm.config import CompetitionConfig
 from mmlm.data import RawData
 from mmlm.features import build_team_features, pair_features
-from mmlm.harness import check_train_seasons, season_games
+from mmlm.harness import NON_FEATURES, check_train_seasons, season_games
 from mmlm.snapshot import make_snapshot
 
 # Kaggle TeamIDs: men's IDs start with 1, women's IDs start with 3.
@@ -64,17 +64,19 @@ def write_submission(
         sample = pd.read_csv(cfg.raw_dir / cfg.submission["sample_file"])
     parts = sample[idc].str.split("_", expand=True).astype(int)
     preds = pd.Series(np.nan, index=sample.index)
-    cutoff = cfg.selection_sunday_cutoff
+    cutoff, rank_cutoff = cfg.selection_sunday_cutoff, cfg.first_tournament_daynum
     for gender, raw in raws.items():
         builders = model_factory().builders
         train = pd.concat(
-            [season_games(raw, s, cutoff, builders) for s in cfg.backtest_seasons()],
+            [season_games(raw, s, cutoff, builders, rank_cutoff) for s in cfg.backtest_seasons()],
             ignore_index=True,
         )
         check_train_seasons(train.season, cfg.year)
-        cols = [c for c in train.columns if c not in ("y", "season")]
+        cols = [c for c in train.columns if c not in NON_FEATURES]
         model = model_factory().fit(train[cols], train.y.to_numpy())
-        team_feats = build_team_features(make_snapshot(raw, cfg.year, cutoff), builders)
+        team_feats = build_team_features(
+            make_snapshot(raw, cfg.year, cutoff, rank_cutoff), builders
+        )
         mask = parts[1].astype(str).str[0] == GENDER_ID_PREFIX[gender]
         if not mask.any():
             continue

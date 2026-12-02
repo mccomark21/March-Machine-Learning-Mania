@@ -28,6 +28,7 @@ RESULTS_FIELDS = [
     "config_year",
     "model",
     "backtest_mode",
+    "game_set",
     "mean_brier",
     "mean_brier_M",
     "mean_brier_W",
@@ -35,12 +36,37 @@ RESULTS_FIELDS = [
 ]
 
 
-def season_games(raw: RawData, season: int, cutoff: int, builders) -> pd.DataFrame:
+ALL_GAMES = "all"
+NO_FIRST_FOUR = "no_first_four"
+GAME_SETS = (ALL_GAMES, NO_FIRST_FOUR)
+# Columns of a season_games frame that are not features.
+NON_FEATURES = ("y", "season", "play_in")
+
+
+def play_in_mask(seeds: pd.DataFrame, tourney: pd.DataFrame) -> np.ndarray:
+    """Return True for each First Four (play-in) game.
+
+    A play-in game is between two teams with 4-character seeds of the same slot, such as
+    W16a and W16b.
+    """
+    seed = dict(zip(zip(seeds.Season, seeds.TeamID, strict=True), seeds.Seed, strict=True))
+    w = [seed.get(k, "") for k in zip(tourney.Season, tourney.WTeamID, strict=True)]
+    lo = [seed.get(k, "") for k in zip(tourney.Season, tourney.LTeamID, strict=True)]
+    return np.array(
+        [len(a) == 4 and len(b) == 4 and a[:3] == b[:3] for a, b in zip(w, lo, strict=True)],
+        dtype=bool,
+    )
+
+
+def season_games(
+    raw: RawData, season: int, cutoff: int, builders, ranking_cutoff: int | None = None
+) -> pd.DataFrame:
     """Pair features and labels for the tournament games of one season.
 
     The features come from the pre-cutoff snapshot. The labels come from the tournament results.
+    The column `play_in` marks First Four games.
     """
-    snap = make_snapshot(raw, season, cutoff)
+    snap = make_snapshot(raw, season, cutoff, ranking_cutoff)
     team_feats = build_team_features(snap, builders)
     t = raw.tourney[raw.tourney.Season == season]
     low = np.minimum(t.WTeamID, t.LTeamID).to_numpy()
@@ -48,6 +74,7 @@ def season_games(raw: RawData, season: int, cutoff: int, builders) -> pd.DataFra
     x = pair_features(team_feats, low, high)
     x["y"] = (t.WTeamID.to_numpy() == low).astype(int)
     x["season"] = season
+    x["play_in"] = play_in_mask(raw.seeds, t)
     return x
 
 
@@ -86,13 +113,20 @@ def train_rows(data: pd.DataFrame, score_season: int, mode: str = FORWARD) -> pd
     return train
 
 
-def fit_and_score(model_factory, data: pd.DataFrame, score_season: int, mode: str):
-    """Fit one fold and return its Brier score. Return None if the fold has no rows to fit."""
+def fit_and_score(
+    model_factory, data: pd.DataFrame, score_season: int, mode: str, game_set: str = ALL_GAMES
+):
+    """Fit one fold and return its Brier score. Return None if the fold has no rows to fit.
+
+    With game_set NO_FIRST_FOUR, the score leaves out First Four games. Training uses all games.
+    """
     test = data[data.season == score_season]
+    if game_set == NO_FIRST_FOUR:
+        test = test[~test.play_in]
     train = train_rows(data, score_season, mode)
     if test.empty or train.empty:
         return None
-    feat_cols = [c for c in data.columns if c not in ("y", "season")]
+    feat_cols = [c for c in data.columns if c not in NON_FEATURES]
     m = model_factory().fit(train[feat_cols], train.y.to_numpy())
     return brier(m.predict(test[feat_cols]), test.y.to_numpy())
 
@@ -103,6 +137,7 @@ def backtest(
     model_factory,
     mode: str = FORWARD,
     holdout_season: int | None = None,
+    game_set: str = ALL_GAMES,
 ) -> dict:
     """Return the Brier score per gender and season.
 
@@ -110,9 +145,12 @@ def backtest(
     backtest season has no earlier training season, so it gets no score.
     With `holdout_season` S, score only S. Train on the backtest seasons before S.
     The features of S come from the pre-cutoff snapshot of S, as for every season.
+    With game_set NO_FIRST_FOUR, the scores leave out First Four games.
     """
     if mode not in MODES:
         raise ValueError(f"Unknown backtest mode {mode!r}. Use one of {MODES}.")
+    if game_set not in GAME_SETS:
+        raise ValueError(f"Unknown game set {game_set!r}. Use one of {GAME_SETS}.")
     pool = cfg.backtest_seasons()
     scored = pool
     if holdout_season is not None:
@@ -135,17 +173,26 @@ def backtest(
                 f"The {gender} data has no tournament results for season {holdout_season}."
             )
         builders = model_factory().builders
-        frames = [season_games(raw, s, cfg.selection_sunday_cutoff, builders) for s in pool]
+        frames = [
+            season_games(raw, s, cfg.selection_sunday_cutoff, builders, cfg.first_tournament_daynum)
+            for s in pool
+        ]
         data = pd.concat(frames, ignore_index=True)
         scores[gender] = {}
         unscored[gender] = []
         for s in scored:
-            score = fit_and_score(model_factory, data, s, mode)
+            score = fit_and_score(model_factory, data, s, mode, game_set)
             if score is None:
                 unscored[gender].append(s)
             else:
                 scores[gender][s] = score
-    return {"model": name, "mode": mode, "scores": scores, "unscored": unscored}
+    return {
+        "model": name,
+        "mode": mode,
+        "game_set": game_set,
+        "scores": scores,
+        "unscored": unscored,
+    }
 
 
 def unscored_lines(result: dict) -> list[str]:
@@ -201,6 +248,7 @@ def log_result(cfg: CompetitionConfig, result: dict, path: Path = RESULTS_CSV) -
         "config_year": cfg.year,
         "model": result["model"],
         "backtest_mode": result.get("mode", FORWARD),
+        "game_set": result.get("game_set", ALL_GAMES),
         **{k: round(v, 5) for k, v in summary.items()},
         "per_season_brier": json.dumps(per_season),
     }

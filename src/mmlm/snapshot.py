@@ -3,8 +3,12 @@
 A SeasonSnapshot for season S holds:
 - regular-season games of season S with DayNum < cutoff,
 - the tournament seeds of season S (published on Selection Sunday),
-- complete game data (regular season and tournament) for seasons before S.
+- complete game data (regular season and tournament) for seasons before S,
+- ranking rows (Massey ordinals) of season S with RankingDayNum < ranking_cutoff, plus
+  complete ranking rows of seasons before S.
 
+The game cutoff keeps DayNum <= 132 (Selection Sunday). The ranking cutoff is the first
+tournament DayNum (134), so it keeps the final pre-tournament ranks at RankingDayNum 133.
 It never holds a tournament game of season S or any row with Season > S.
 """
 
@@ -30,6 +34,8 @@ class SeasonSnapshot:
     _seeds: pd.DataFrame
     _past_regular_season: pd.DataFrame
     _past_tourney: pd.DataFrame
+    ranking_cutoff: int = 0
+    _massey: pd.DataFrame | None = None
 
     # Each accessor returns a copy, so a builder cannot change the shared frames.
     @property
@@ -48,6 +54,11 @@ class SeasonSnapshot:
     def past_tourney(self) -> pd.DataFrame:
         return self._past_tourney.copy()
 
+    @property
+    def massey(self) -> pd.DataFrame | None:
+        """Massey ordinals, or None if the gender has no ranking file."""
+        return None if self._massey is None else self._massey.copy()
+
     def check(self) -> None:
         """Raise LeakError if any row breaks the no-leak rule."""
         rs = self._regular_season
@@ -59,10 +70,30 @@ class SeasonSnapshot:
                 raise LeakError(f"Snapshot {self.season}: {name} has rows from season >= S.")
         if len(self._seeds) and (self._seeds.Season != self.season).any():
             raise LeakError(f"Snapshot {self.season}: seeds from another season.")
+        m = self._massey
+        if m is not None and len(m):
+            late = (m.Season > self.season) | (
+                (m.Season == self.season) & (m.RankingDayNum >= self.ranking_cutoff)
+            )
+            if late.any():
+                raise LeakError(f"Snapshot {self.season}: rankings have post-cutoff rows.")
 
 
-def make_snapshot(raw: RawData, season: int, cutoff: int) -> SeasonSnapshot:
+def make_snapshot(
+    raw: RawData, season: int, cutoff: int, ranking_cutoff: int | None = None
+) -> SeasonSnapshot:
+    """Build the snapshot of `season`. Games need DayNum < cutoff.
+
+    Ranking rows need RankingDayNum < ranking_cutoff. With no ranking_cutoff, use cutoff.
+    """
     rs = raw.regular_season
+    if ranking_cutoff is None:
+        ranking_cutoff = cutoff
+    massey = None
+    if raw.massey is not None:
+        m = raw.massey
+        keep = (m.Season < season) | ((m.Season == season) & (m.RankingDayNum < ranking_cutoff))
+        massey = m[keep].reset_index(drop=True)
     snap = SeasonSnapshot(
         season=season,
         gender=raw.gender,
@@ -71,6 +102,8 @@ def make_snapshot(raw: RawData, season: int, cutoff: int) -> SeasonSnapshot:
         _seeds=raw.seeds[raw.seeds.Season == season].reset_index(drop=True),
         _past_regular_season=rs[rs.Season < season].reset_index(drop=True),
         _past_tourney=raw.tourney[raw.tourney.Season < season].reset_index(drop=True),
+        ranking_cutoff=ranking_cutoff,
+        _massey=massey,
     )
     snap.check()
     return snap

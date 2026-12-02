@@ -10,6 +10,12 @@ metric: brier
 # Season == S and DayNum < selection_sunday_cutoff, plus complete earlier seasons.
 selection_sunday_cutoff: 133
 
+# First DayNum of the NCAA tournament (the First Four). Ranking rows of season S are
+# allowed only with RankingDayNum < first_tournament_daynum. RankingDayNum 133 holds the
+# final pre-tournament ranks, which use games through DayNum 132. Verified on 2026-12-02
+# against the 2026 data: the smallest tournament DayNum is 134 (men) and 135 (women).
+first_tournament_daynum: 134
+
 submission:
   # Example ID: 2026_1101_1102. The lower TeamID comes first.
   id_format: "{season}_{low_team}_{high_team}"
@@ -23,6 +29,7 @@ genders:
     tourney: MNCAATourneyCompactResults.csv
     seeds: MNCAATourneySeeds.csv
     teams: MTeams.csv
+    massey: MMasseyOrdinals.csv
   W:
     regular_season: WRegularSeasonCompactResults.csv
     tourney: WNCAATourneyCompactResults.csv
