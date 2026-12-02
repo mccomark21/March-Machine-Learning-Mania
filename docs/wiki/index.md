@@ -15,3 +15,42 @@ Do not write "currently" about code without a date and a commit.
 ## Experiments
 
 - [Baseline](experiments/baseline.md): the seed, Elo, and margin logistic regression model and its backtest status.
+
+## Targets and plans
+
+- [Target 2026](target-2026.md): the 2026 leaderboard numbers, the rules for a fair no-leak comparison, the First Four question, and where the leaderboard CSVs are stored.
+- [Strategy backlog](strategy-backlog.md): experiments to run against the harness, ranked by judgment.
+
+## Competition winners
+
+Sources: the research notes [winners 2014–2019](../research/winners-2014-2019.md) and
+[winners 2021–2026](../research/winners-2021-2026.md), both dated 2026-12-02.
+
+- [2014](winners/2014.md): Lopez and Matthews, log loss 0.52951, spread and KenPom logistic regressions.
+- [2015](winners/2015.md): Zach Bradshaw. Score and method not confirmed.
+- [2016](winners/2016.md): Miguel Alomar. Efficiency-based, details not found.
+- [2017](winners/2017.md): Andrew Landgraf. Modeled the competitors to maximize top-5 chance.
+- [2018](winners/2018.md): men's winner not found. Women's: raddar, XGBoost margin plus spline.
+- [2019](winners/2019.md): men's and women's winners both used overrides on top of margin models.
+- [2020](winners/2020.md): cancelled.
+- [2021](winners/2021.md): Eule (men's) and Bojan Tunguz (women's). Methods not found.
+- [2022](winners/2022.md): Amir Ghazi (men's, reused raddar's code) and thatdataanalyst (women's, overrides). Unverified methods.
+- [2023](winners/2023.md): RustyB, Brier 0.17371, raddar's code without overrides.
+- [2024](winners/2024.md): Jared Cross, bracket Brier 0.05313, champion override.
+- [2025](winners/2025.md): mohammad odeh, Brier 0.10411, raddar-style XGBoost plus overrides.
+- [2026](winners/2026.md): harry, Brier 0.1097454. Method not found.
+
+## Methods
+
+- [Margin regression plus spline](methods/margin-regression-plus-spline.md): raddar's XGBoost margin model with a spline map to probability.
+- [Calibration](methods/calibration.md): maps from a model score to a probability.
+- [Efficiency ratings](methods/efficiency-ratings.md): opponent-adjusted efficiency, KenPom, Massey ordinals, and other published ratings.
+- [Elo](methods/elo.md): Elo ratings as a model or a feature.
+- [External odds](methods/external-odds.md): point spreads and bookmaker odds.
+- [Simple linear models](methods/simple-linear-models.md): logistic, probit, and linear regressions that won or placed.
+- [Model blending and seed averaging](methods/model-blending-and-seed-averaging.md): blends of models and averages over random seeds.
+- [Season-split validation](methods/season-split-validation.md): validation splits by season.
+- [Women's vs. men's differences](methods/womens-vs-mens.md): predictability, overrides, and data by gender.
+- [Manual overrides and gambling](methods/manual-overrides-and-gambling.md): hand-set probabilities and their record.
+- [Two-entry hedging](methods/two-entry-hedging.md): two final entries that differ on purpose.
+- [Rank optimization](methods/rank-optimization.md): entries chosen for rank, not expected loss.
