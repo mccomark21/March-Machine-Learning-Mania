@@ -18,6 +18,7 @@ Do not write "currently" about code without a date and a commit.
 - [Baseline](experiments/baseline.md): the seed, Elo, and margin logistic regression model and its backtest status.
 - [Rating features](experiments/ratings.md): carryover Elo, ridge margin rating, and Massey aggregate with seed in a logistic regression. Mean Brier 0.16778 vs. baseline 0.17459 (2026-12-02, `cf3d7db`), with ablation.
 - [Margin regression plus map](experiments/margin-spline.md): XGBoost on point margin with box-score, adjusted, and Massey features, 2026-12-02. Best mean Brier 0.17138 (men 0.19224, women 0.15051).
+- [Blend and combined margin model](experiments/blend.md): nested forward-only blend weights and the margin model with rating features, 2026-12-02 (`8ff53f5`). Code only. No backtest score yet.
 
 ## Targets and plans
 
