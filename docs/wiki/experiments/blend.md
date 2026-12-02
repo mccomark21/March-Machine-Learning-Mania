@@ -27,8 +27,21 @@ One backtest row was logged, at `8ff53f5`, seasons 2016 to 2025 without 2020, al
 `margin_xgb_logistic` (0.17138, 0.19224, 0.15051), the rating features helped the men by
 0.0010 and hurt the women by 0.0004. It is still worse than `ratings_lr_full` (0.16778).
 
-The other five runs (no First Four for this model, and both blends) did not finish
-inside the time budget on 2026-12-02. Three agents ran backtests at the same time, and multithreaded BLAS made the
+A background run then logged both blends at `28583b5`. The model code is the same as at
+`8ff53f5`.
+
+| Model | Game set | Mean | Men | Women |
+| --- | --- | --- | --- | --- |
+| `ratings_lr_full` (`cf3d7db`) | all | 0.16778 | 0.19014 | 0.14542 |
+| `blend_ratings_lr_full_margin_xgb_logistic` | all | 0.16733 | 0.18911 | 0.14554 |
+| `blend_ratings_lr_full_margin_xgb_ratings_logistic` | all | **0.16727** | **0.18890** | 0.14564 |
+| `ratings_lr_full` (`cf3d7db`) | no_first_four | 0.16488 | 0.18787 | 0.14189 |
+| `blend_ratings_lr_full_margin_xgb_logistic` | no_first_four | 0.16461 | 0.18700 | 0.14223 |
+| `blend_ratings_lr_full_margin_xgb_ratings_logistic` | no_first_four | **0.16445** | **0.18661** | 0.14229 |
+
+- The best blend lowers the mean by 0.0005 against `ratings_lr_full`, with all games.
+  All of the gain comes from the men (0.0012). The women are 0.0002 worse.
+- The no-First-Four run of `margin_xgb_ratings_logistic` did not finish. Nobody logged it. Three agents ran backtests at the same time, and multithreaded BLAS made the
 ridge feature builders about 50 times slower (`adjusted_ratings`: 108 s against 2 s for
 one men's season). Set `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, and
 `MKL_NUM_THREADS=1` before a backtest when other jobs run.
@@ -45,5 +58,4 @@ the margin model grew in later folds. This is not a Brier score.
 
 ## Next step
 
-Run the five missing backtests with the
-thread settings above, and log the rows.
+Run the no-First-Four backtest of `margin_xgb_ratings_logistic`.
