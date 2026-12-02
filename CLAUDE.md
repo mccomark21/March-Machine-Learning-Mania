@@ -32,6 +32,9 @@ With no `--year`, the commands use the latest folder in `competitions/`.
   backtest. See `docs/wiki/decisions/kaggle-uploads.md`. Every other upload needs the
   user's approval.
 - Never print or copy the Kaggle token at `~/.kaggle/access_token`.
+- `import mmlm` sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, and `MKL_NUM_THREADS` to 1
+  if they are not set, so parallel backtests do not compete for cores. A value in the
+  environment wins. XGBoost uses `n_jobs=1`.
 - Follow `CODING_STANDARDS.md`.
 - Prose follows Simplified Technical English, tier 2 structural rules.
 
