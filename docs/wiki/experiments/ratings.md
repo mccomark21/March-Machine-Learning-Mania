@@ -71,3 +71,9 @@ the women by 0.0051.
 Only the first row (`ratings_lr_full`, all games) has `git_commit` `cf3d7db`. The other
 nine rows have `cf3d7db-dirty`. The only tracked change at that time was the new rows in
 `experiments/results.csv` itself. The code was at `cf3d7db` for every run.
+
+## 2026 late submission (2026-12-02)
+
+The Kaggle private Brier score of `ratings_lr_full` on 2026 is 0.1271270. That is
++0.0173816 to the winner and 0.00044 below the top-10% cut-off (0.12757). Built at
+`fe5574a`, trained on seasons <= 2025. See [Target 2026](../target-2026.md#late-submission-scores-2026-12-02).

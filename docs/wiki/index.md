@@ -21,7 +21,7 @@ Do not write "currently" about code without a date and a commit.
 
 ## Targets and plans
 
-- [Target 2026](target-2026.md): the 2026 leaderboard numbers, the rules for a fair no-leak comparison, the First Four question, and where the leaderboard CSVs are stored.
+- [Target 2026](target-2026.md): the 2026 leaderboard numbers, the rules for a fair no-leak comparison, the First Four question, the 2026 late submission scores (2026-12-02), and where the leaderboard CSVs are stored.
 - [Strategy backlog](strategy-backlog.md): experiments to run against the harness, ranked by judgment.
 
 ## Competition winners

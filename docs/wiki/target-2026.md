@@ -73,6 +73,37 @@ women's games in one file, but the backtest mean averages the per-season scores.
 true 2026 gap, add the 2026 tournament results from a dated source and run
 `backtest --holdout-season 2026`.
 
+## Late submission scores (2026-12-02)
+
+On 2026-12-02 `mmlm upload` sent three late submissions to
+`march-machine-learning-mania-2026`. The standing approval in
+[Kaggle uploads](decisions/kaggle-uploads.md) covers them. `mmlm submit` built each file at
+commit `fe5574a`. Each model trained on backtest seasons 2015–2025 (2020 skipped). The 2026
+features came from the pre-cutoff 2026 snapshot (DayNum < 133, rankings before DayNum 134).
+No file has a manual override. The rows are in `experiments/kaggle_scores.csv`.
+
+| Model | Private Brier | Gap to 1st (0.1097454) | Gap to 2nd (0.1149886) | Gap to 5th (0.1174602) | Gap to top-10% cut-off (0.12757) |
+| --- | --- | --- | --- | --- | --- |
+| `ratings_lr_full` | 0.1271270 | +0.0173816 | +0.0121384 | +0.0096668 | -0.0004430 |
+| `margin_xgb_logistic` | 0.1297868 | +0.0200414 | +0.0147982 | +0.0123266 | +0.0022168 |
+| baseline | 0.1373014 | +0.0275560 | +0.0223128 | +0.0198412 | +0.0097314 |
+
+The gaps to 3rd (0.1160374) and 4th (0.1172646) are +0.0110896 and +0.0098624 for
+`ratings_lr_full`.
+
+- `ratings_lr_full` scored 0.00044 below the top-10% cut-off. Late submissions do not get a
+  rank, so this is a comparison with the final table only.
+- The order of the three models is the same as in the forward backtest (2016–2025).
+- For each file, Kaggle showed the same public and private score. These three scores do
+  not show why.
+
+### First Four evidence (2026-12-02)
+
+The three scores give no evidence about whether Kaggle scored the First Four games. Each
+file predicts every pair, First Four pairs included, so the scores cannot separate the two
+game sets. A probe could answer the question. For example, upload two copies of one file
+that differ only in the First Four pairs. That costs submissions and is not done.
+
 ## Stored leaderboard CSVs
 
 On 2026-12-02 the full leaderboard CSVs were stored at

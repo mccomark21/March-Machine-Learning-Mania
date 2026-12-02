@@ -68,3 +68,10 @@ Forward-only backtest, seasons 2016 to 2025 without 2020, all at `de7f800`.
 The Cauchy or MAE objective, bagging over random seeds, a separate feature set per gender,
 and a tuned XGBoost. A possible next step is to keep the baseline for women and this model
 for men.
+
+## 2026 late submission (2026-12-02)
+
+The Kaggle private Brier score of `margin_xgb_logistic` on 2026 is 0.1297868. That is
++0.0200414 to the winner and +0.0022168 to the top-10% cut-off (0.12757). It is 0.00266
+worse than `ratings_lr_full`. Built at `fe5574a`, trained on seasons <= 2025. See
+[Target 2026](../target-2026.md#late-submission-scores-2026-12-02).

@@ -56,3 +56,9 @@ The 2026 holdout (`--holdout-season 2026`) has no score. The 2026 data is dated
 
 On the same date, `mmlm submit --year 2026` wrote a file for all 132,133 rows of
 `SampleSubmissionStage2.csv`, and `mmlm validate` passed it.
+
+## 2026 late submission (2026-12-02)
+
+The Kaggle private Brier score of the baseline on 2026 is 0.1373014. That is +0.0275560 to
+the winner and +0.0097314 to the top-10% cut-off (0.12757). Built at `fe5574a`, trained on
+seasons <= 2025. See [Target 2026](../target-2026.md#late-submission-scores-2026-12-02).
