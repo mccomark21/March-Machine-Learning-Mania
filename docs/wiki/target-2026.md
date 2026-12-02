@@ -46,6 +46,33 @@ scored every game in the tournament results file, First Four included
 ([baseline](experiments/baseline.md)). Until someone resolves this question, a harness score for
 2026 may cover a different game set from the leaderboard score.
 
+### Update (2026-12-02)
+
+The question is still open. The 2026 evaluation text says only that submissions are scored
+by "the Brier score between the predicted probabilities and the actual game outcomes". It
+does not name the First Four. `SampleSubmissionStage2.csv` holds every pair of teams:
+66,430 men's rows (365 teams) and 65,703 women's rows (363 teams). Thus the file covers the
+First Four pairs. Kaggle does not publish the solution file, so the data cannot show which
+played games the solution holds.
+
+As of `mccomark21/March-Machine-Learning-Mania@120a71e`, `backtest --exclude-first-four`
+scores without First Four games. Results report both game sets.
+
+## Gap to the winner (2026-12-02)
+
+The baseline has no 2026 score. The 2026 data has no 2026 tournament results, so the
+harness cannot compute the 2026 gap. The backtest gives a rough reference only:
+
+| Measure | Brier | Gap to 0.1097454 |
+| --- | --- | --- |
+| Backtest mean 2016–2025, all games (`120a71e`) | 0.17459 | +0.06484 |
+| Backtest mean 2016–2025, no First Four (`8ba4b32`) | 0.17129 | +0.06154 |
+
+These gaps compare different seasons and different game weights. Kaggle scores men's and
+women's games in one file, but the backtest mean averages the per-season scores. To get the
+true 2026 gap, add the 2026 tournament results from a dated source and run
+`backtest --holdout-season 2026`.
+
 ## Stored leaderboard CSVs
 
 On 2026-12-02 the full leaderboard CSVs were stored at

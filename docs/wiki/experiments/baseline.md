@@ -33,3 +33,26 @@ To get the score, accept the rules, then run:
 
 Add the result to this page with its date and commit. The authoritative numbers are in
 `experiments/results.csv`.
+
+## Result on the real data (2026-12-02)
+
+The "Result" section above was true at `224dd5e`. This section supersedes it.
+
+On 2026-12-02 the forward-only backtest ran on the 2026 Kaggle data at
+`mccomark21/March-Machine-Learning-Mania@120a71e` and `8ba4b32`. It scored seasons 2016 to
+2025 without 2020. Season 2015 has no earlier training season, so it has no score.
+
+| Game set | Mean | Men | Women | Commit |
+| --- | --- | --- | --- | --- |
+| All tournament games | 0.17459 | 0.19871 | 0.15047 | `120a71e` |
+| Without First Four | 0.17129 | 0.19574 | 0.14684 | `8ba4b32` |
+
+The mean is the mean of the per-season scores of both genders. The backtest seasons hold
+40 men's and 16 women's First Four games. The women's tournament had First Four games from
+2022.
+
+The 2026 holdout (`--holdout-season 2026`) has no score. The 2026 data is dated
+2026-03-16 and has no 2026 tournament results, so the command raises an error.
+
+On the same date, `mmlm submit --year 2026` wrote a file for all 132,133 rows of
+`SampleSubmissionStage2.csv`, and `mmlm validate` passed it.
