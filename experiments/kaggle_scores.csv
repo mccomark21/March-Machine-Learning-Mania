@@ -1,2 +1,3 @@
 timestamp,git_commit,competition,model,file,public_score,private_score,message
 2026-12-02T21:10:39+00:00,fe5574a,march-machine-learning-mania-2026,baseline,submissions/2026/baseline.csv,0.1373014,0.1373014,"baseline (seed, Elo, margin LR), trained on seasons <= 2025, commit fe5574a"
+2026-12-02T21:11:06+00:00,f236d59,march-machine-learning-mania-2026,ratings,submissions/2026/ratings.csv,0.1271270,0.1271270,"ratings_lr_full (seed, carryover Elo, margin rating, Massey), trained on seasons <= 2025"
