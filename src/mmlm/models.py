@@ -32,6 +32,7 @@ from mmlm.ratings import (
     massey_aggregate,
     massey_log_mean,
 )
+from mmlm.winner2026 import winner2026_model
 from mmlm.womens import (
     CalibratedLogistic,
     GenderSplitModel,
@@ -504,4 +505,5 @@ MODELS = {
     "ratings_v2_sym": ratings_v2_sym,
     "blend_sym_margin_ratings": blend_sym_margin_ratings,
     "combo_v1": combo_v1,
+    "winner2026_model": winner2026_model,
 }
