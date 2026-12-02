@@ -244,15 +244,21 @@ def summarize(result: dict) -> dict:
     }
 
 
-def git_commit() -> str:
-    """Return the short HEAD SHA. Add '-dirty' if tracked files have changes."""
+# The harness writes this tracked file on every run. A change to it alone does not make a
+# run dirty, so that a run after an earlier logged run keeps a clean commit.
+LOG_PATHS = ("experiments/results.csv",)
+
+
+def git_commit(repo: Path = REPO_ROOT) -> str:
+    """Return the short HEAD SHA. Add '-dirty' if tracked files other than LOG_PATHS changed."""
     try:
         sha = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True
+            ["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True
         ).stdout.strip()
+        excludes = [f":(exclude){p}" for p in LOG_PATHS]
         dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],
-            cwd=REPO_ROOT,
+            ["git", "status", "--porcelain", "--untracked-files=no", "--", ".", *excludes],
+            cwd=repo,
             capture_output=True,
             text=True,
         ).stdout.strip()
