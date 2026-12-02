@@ -21,6 +21,7 @@ from mmlm.features import (
     elo,
     massey_ranks,
     mean_margin,
+    quality_win_points,
     seed_number,
 )
 from mmlm.harness import brier, check_train_seasons
@@ -480,6 +481,219 @@ def combo_v1() -> GenderSplitModel:
     )
 
 
+class SymmetricIsotonic:
+    """Isotonic map from probability to probability, fit on both team orders.
+
+    The prediction is (f(p) + 1 - f(1 - p)) / 2, so that q(1 - p) = 1 - q(p). The output is
+    bounded to [ISO_BOUNDS], the bounds of the 1st-place 2026 calibrator.
+    """
+
+    def fit(self, p: np.ndarray, y: np.ndarray) -> SymmetricIsotonic:
+        p, y = np.asarray(p, dtype=float), np.asarray(y, dtype=float)
+        lo, hi = ISO_BOUNDS
+        self._f = IsotonicRegression(out_of_bounds="clip", y_min=lo, y_max=hi)
+        self._f.fit(np.concatenate([p, 1 - p]), np.concatenate([y, 1 - y]))
+        return self
+
+    def predict(self, p: np.ndarray) -> np.ndarray:
+        p = np.asarray(p, dtype=float)
+        return (self._f.predict(p) + 1.0 - self._f.predict(1.0 - p)) / 2.0
+
+
+ISO_BOUNDS = (0.001, 0.999)
+CAL_NONE, CAL_ISOTONIC = "none", "isotonic"
+
+
+def _fit_any(model, x: pd.DataFrame, y: np.ndarray, margin: np.ndarray, season: np.ndarray):
+    kwargs = {}
+    if getattr(model, "uses_margin", False):
+        kwargs["margin"] = margin
+    if getattr(model, "uses_season", False):
+        kwargs["season"] = season
+    return model.fit(x, y, **kwargs)
+
+
+def forward_calibrated(
+    oof: dict[int, np.ndarray], oof_y: dict[int, np.ndarray], min_seasons: int
+) -> dict[int, np.ndarray]:
+    """Calibrate the out-of-fold predictions of each season t with earlier seasons only.
+
+    For season t, a SymmetricIsotonic map is fit on the predictions of the seasons before
+    t. With fewer than `min_seasons` earlier seasons, the predictions of t stay as they are.
+    """
+    out = {}
+    for t in sorted(oof):
+        prev = [s for s in oof if s < t]
+        if len(prev) < min_seasons:
+            out[t] = oof[t]
+            continue
+        cal = SymmetricIsotonic().fit(
+            np.concatenate([oof[s] for s in prev]), np.concatenate([oof_y[s] for s in prev])
+        )
+        out[t] = cal.predict(oof[t])
+    return out
+
+
+@dataclass
+class ForwardSelect:
+    """Choose one candidate model and one calibration by nested forward-only validation.
+
+    The fit uses only the training rows. For each training season t after the first, every
+    candidate trains on the seasons before t and predicts t. For the calibration
+    "isotonic", the predictions of t then pass through a SymmetricIsotonic map that is fit
+    on the out-of-fold predictions of the seasons before t only. The (candidate,
+    calibration) pair with the lowest Brier score over all out-of-fold rows wins. Ties go
+    to the first candidate and to "none". Then the chosen candidate trains on all training
+    rows. Its calibrator is fit on all its out-of-fold predictions.
+
+    Each candidate gets only its own feature columns, with the prefix "k<i>__".
+    """
+
+    name: str
+    candidates: dict
+    calibrations: tuple[str, ...] = (CAL_NONE, CAL_ISOTONIC)
+    min_cal_seasons: int = 2
+    uses_margin: bool = True
+    uses_season: bool = True
+    choice: tuple[str, str] | None = field(default=None, repr=False)
+    _model: object = field(default=None, repr=False)
+    _cal: object = field(default=None, repr=False)
+
+    def __post_init__(self):
+        self._keys = list(self.candidates)
+        self.builders = [
+            prefixed(b, self._tag(i))
+            for i, k in enumerate(self._keys)
+            for b in self.candidates[k]().builders
+        ]
+
+    @staticmethod
+    def _tag(i: int) -> str:
+        return f"k{i}__"
+
+    def _cols(self, x: pd.DataFrame, i: int) -> pd.DataFrame:
+        tag = self._tag(i)
+        cols = [c for c in x.columns if c.startswith(tag)]
+        return x[cols].rename(columns=lambda c: c[len(tag) :])
+
+    def fit(self, x: pd.DataFrame, y: np.ndarray, margin: np.ndarray, season: np.ndarray):
+        y, margin, season = np.asarray(y), np.asarray(margin, dtype=float), np.asarray(season)
+        oof = {k: {} for k in self._keys}
+        oof_y = {}
+        for t in sorted(set(season.tolist()))[1:]:
+            tr, te = season < t, season == t
+            check_train_seasons(season[tr], t)
+            oof_y[t] = y[te]
+            for i, k in enumerate(self._keys):
+                m = _fit_any(
+                    self.candidates[k](), self._cols(x[tr], i), y[tr], margin[tr], season[tr]
+                )
+                oof[k][t] = m.predict(self._cols(x[te], i))
+        best = (np.inf, self._keys[0], CAL_NONE)
+        if oof_y:
+            yy = np.concatenate([oof_y[t] for t in sorted(oof_y)])
+            for k in self._keys:
+                for cal in self.calibrations:
+                    p = (
+                        oof[k]
+                        if cal == CAL_NONE
+                        else forward_calibrated(oof[k], oof_y, self.min_cal_seasons)
+                    )
+                    score = brier(np.concatenate([p[t] for t in sorted(p)]), yy)
+                    if score < best[0] - 1e-12:
+                        best = (score, k, cal)
+        _, k, cal = best
+        self.choice = (k, cal)
+        i = self._keys.index(k)
+        self._model = _fit_any(self.candidates[k](), self._cols(x, i), y, margin, season)
+        self._cal = None
+        if cal == CAL_ISOTONIC and len(oof_y) >= self.min_cal_seasons:
+            ts = sorted(oof_y)
+            self._cal = SymmetricIsotonic().fit(
+                np.concatenate([oof[k][t] for t in ts]), np.concatenate([oof_y[t] for t in ts])
+            )
+        return self
+
+    def predict(self, x: pd.DataFrame) -> np.ndarray:
+        i = self._keys.index(self.choice[0])
+        p = self._model.predict(self._cols(x, i))
+        return p if self._cal is None else self._cal.predict(p)
+
+
+# combo_v2: combo_v1 plus the quality-win points feature, a forward-only isotonic
+# calibrator, and for the women a logistic + XGBoost blend. ForwardSelect chooses among
+# them per gender and per fold.
+def ratings_v2_sym_qw() -> CalibratedLogistic:
+    return CalibratedLogistic(
+        name="ratings_v2_sym_a01_poss_qw",
+        builders=[seed_number, margin_builder("a01_poss"), massey_aggregate, quality_win_points],
+    )
+
+
+def margin_ratings_qw_logistic() -> MarginModel:
+    return MarginModel(
+        name="margin_xgb_ratings_qw_logistic",
+        builders=[*MARGIN_RATING_BUILDERS, quality_win_points],
+        calibration="logistic",
+    )
+
+
+def blend_sym_margin_ratings_qw() -> BlendModel:
+    return BlendModel(
+        name="blend_ratings_v2_sym_qw_margin_xgb_ratings_qw_logistic",
+        components=(ratings_v2_sym_qw, margin_ratings_qw_logistic),
+    )
+
+
+def womens_margin_cal() -> CalibratedLogistic:
+    return CalibratedLogistic(name="womens_margin_cal", builders=[seed_number, margin_rating])
+
+
+def womens_margin_cal_qw() -> CalibratedLogistic:
+    return CalibratedLogistic(
+        name="womens_margin_cal_qw", builders=[seed_number, margin_rating, quality_win_points]
+    )
+
+
+def womens_blend_qw() -> BlendModel:
+    return BlendModel(
+        name="blend_womens_margin_cal_qw_margin_xgb_ratings_qw_logistic",
+        components=(womens_margin_cal_qw, margin_ratings_qw_logistic),
+    )
+
+
+def combo_v2_variant(
+    name: str, qw: bool = True, cal: bool = True, women_blend: bool = True
+) -> GenderSplitModel:
+    """combo_v2 with each idea on or off. Off removes the idea from the candidate set."""
+    men = {"base": blend_sym_margin_ratings}
+    women = {"base": womens_margin_cal}
+    if qw:
+        men["qw"] = blend_sym_margin_ratings_qw
+        women["qw"] = womens_margin_cal_qw
+    if women_blend:
+        women["blend_qw" if qw else "blend"] = (
+            womens_blend_qw
+            if qw
+            else lambda: BlendModel(
+                name="blend_womens_margin_cal_margin_xgb_ratings_logistic",
+                components=(womens_margin_cal, margin_ratings_logistic),
+            )
+        )
+    cals = (CAL_NONE, CAL_ISOTONIC) if cal else (CAL_NONE,)
+    return GenderSplitModel(
+        name=name,
+        by_gender={
+            "M": lambda: ForwardSelect(name=f"{name}_M", candidates=men, calibrations=cals),
+            "W": lambda: ForwardSelect(name=f"{name}_W", candidates=women, calibrations=cals),
+        },
+    )
+
+
+def combo_v2() -> GenderSplitModel:
+    return combo_v2_variant("combo_v2")
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -506,4 +720,8 @@ MODELS = {
     "blend_sym_margin_ratings": blend_sym_margin_ratings,
     "combo_v1": combo_v1,
     "winner2026_model": winner2026_model,
+    "combo_v2": combo_v2,
+    "combo_v2_no_qw": lambda: combo_v2_variant("combo_v2_no_qw", qw=False),
+    "combo_v2_no_cal": lambda: combo_v2_variant("combo_v2_no_cal", cal=False),
+    "combo_v2_no_wblend": lambda: combo_v2_variant("combo_v2_no_wblend", women_blend=False),
 }

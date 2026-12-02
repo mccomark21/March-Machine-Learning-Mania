@@ -203,3 +203,31 @@ def massey_ranks(snap: SeasonSnapshot) -> pd.DataFrame:
     for s in MASSEY_SYSTEMS:
         out[f"rank_{s}"] = wide[s] if s in wide else np.nan
     return out.rename_axis("TeamID")
+
+
+# Points per win over an opponent of each seed tier, from the 1st-place 2026 write-up.
+# The write-up also gives 2 points for an NIT or WBIT team. The snapshot does not hold the
+# secondary-tournament teams, so that tier is left out: such an opponent gets the
+# unseeded value.
+QUALITY_WIN_POINTS = {"top4": 6.0, "seeded": 4.0, "other": 0.25}
+
+
+def quality_win_points(snap: SeasonSnapshot) -> pd.DataFrame:
+    """Sum of opponent-quality points over the pre-cutoff wins of each team in season S.
+
+    A win over a team with seed 1-4 of season S gives 6 points. A win over another seeded
+    team gives 4. A win over an unseeded team gives 0.25. A team with no win gets 0.
+    """
+    g = snap.regular_season
+    seeds = snap.seeds
+    seed = pd.Series(seeds.Seed.str[1:3].astype(float).to_numpy(), index=seeds.TeamID)
+    opp_seed = seed.reindex(g.LTeamID.to_numpy()).to_numpy()
+    pts = np.where(
+        np.isnan(opp_seed),
+        QUALITY_WIN_POINTS["other"],
+        np.where(opp_seed <= 4, QUALITY_WIN_POINTS["top4"], QUALITY_WIN_POINTS["seeded"]),
+    )
+    teams = np.unique(np.concatenate([g.WTeamID.to_numpy(), g.LTeamID.to_numpy()]))
+    total = pd.Series(pts, index=g.WTeamID.to_numpy()).groupby(level=0).sum()
+    out = total.reindex(teams, fill_value=0.0).astype(float)
+    return pd.DataFrame({"qw_pts": out.to_numpy()}, index=pd.Index(teams, name="TeamID"))
