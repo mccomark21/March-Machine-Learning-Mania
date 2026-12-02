@@ -27,7 +27,7 @@ def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -
     if missing:
         raise FileNotFoundError(
             f"Missing data files in {raw_dir}: {missing}. "
-            f"Run `uv run mmlm download --year {cfg.year}`."
+            f"Run `uv run python -m mmlm download --year {cfg.year}`."
         )
     return RawData(
         gender=gender,
