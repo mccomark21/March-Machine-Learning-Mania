@@ -91,3 +91,5 @@ combo_v1's model for both genders. The submission was not compared with
 `uv run python -m mmlm submit --year 2026 --model combo_v2` wrote
 `submissions/2026/combo_v2.csv` (trained on seasons up to 2025). `mmlm validate` passed.
 The file is not committed and not uploaded.
+
+2026-12-02: not uploaded, because it did not beat combo_v1 on the backtest.
