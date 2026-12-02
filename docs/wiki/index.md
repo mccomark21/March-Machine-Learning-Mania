@@ -21,6 +21,7 @@ Do not write "currently" about code without a date and a commit.
 - [Ratings v2](experiments/ratings-v2.md): tuned margin rating without Elo (ridge strength, cap, recency, per-possession, offense/defense, nested selection). Best mean Brier 0.16647 (men 0.18960, women 0.14334), `ratings_v2_a01_poss` (2026-12-02, `42a33c7`).
 - [Margin regression plus map](experiments/margin-spline.md): XGBoost on point margin with box-score, adjusted, and Massey features, 2026-12-02. Best mean Brier 0.17138 (men 0.19224, women 0.15051).
 - [Blend and combined margin model](experiments/blend.md): nested forward-only blend weights and the margin model with rating features, 2026-12-02 (`28583b5`). Best mean Brier 0.16727 (men 0.18890, women 0.14564).
+- [combo_v1](experiments/combo-v1.md): per-gender routing. Men: nested blend of a symmetric ratings v2 model and the margin model. Women: `womens_margin_cal`. Mean Brier 0.16563 (men 0.18856, women 0.14269), 2026-12-02 (`f9d01a2`).
 
 ## Targets and plans
 

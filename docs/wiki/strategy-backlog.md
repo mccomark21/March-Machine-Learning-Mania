@@ -20,6 +20,26 @@ Each experiment runs against the no-leak harness and is scored without overrides
 8. **Keep a simple linear control.** Fit a logistic regression on efficiency features only, and keep it as a reference score. [Method](methods/simple-linear-models.md).
 9. **Add external ratings or market odds.** Only with a source that dates each value before Selection Sunday. Reason: top teams from 2022 to 2025 used them (unverified), but the no-leak rule needs dated history. [Odds](methods/external-odds.md), [ratings](methods/efficiency-ratings.md#other-published-ratings).
 
+## 2026-12-02: what round 2 learned
+
+These results come from the forward-only backtest, seasons 2016 to 2025 without 2020.
+See [ratings v2](experiments/ratings-v2.md), [blend](experiments/blend.md), and
+[combo_v1](experiments/combo-v1.md) (`f9d01a2`).
+
+- **Symmetry helps.** A logistic regression on difference features with no intercept
+  makes p(B beats A) = 1 - p(A beats B). It lowered the mean Brier of `ratings_v2_a01_poss`
+  from 0.16647 to 0.16555.
+- **A smaller ridge alpha helps.** Alpha 0.1 on the margin rating was the best single
+  change. Alpha 0.01 was about the same.
+- **Per-possession margins help a little**, with alpha 0.1 (`ratings_v2_a01_poss`).
+- **A blend helps the men.** A nested forward-only blend with the XGBoost margin model
+  lowered the men's score each time it was tried (0.18856 in `combo_v1`). It did not help
+  the women in the earlier blend runs.
+- **No help:** recency weights (half-life 30 or 60 days) and separate offense and defense
+  ratings did not lower the score.
+- **Open question:** `ratings_v2_sym` alone scored the women at 0.14203, against 0.14269
+  for `womens_margin_cal`. Test a nested choice between them before the next upload.
+
 ## Outside the harness score
 
 These change the submission, not the model. A model-only backtest cannot measure them. Decide
