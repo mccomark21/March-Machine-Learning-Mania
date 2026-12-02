@@ -15,6 +15,7 @@ Do not write "currently" about code without a date and a commit.
 ## Experiments
 
 - [Baseline](experiments/baseline.md): the seed, Elo, and margin logistic regression model and its backtest status.
+- [Margin regression plus map](experiments/margin-spline.md): XGBoost on point margin with box-score, adjusted, and Massey features, 2026-12-02. Best mean Brier 0.17138 (men 0.19224, women 0.15051).
 
 ## Targets and plans
 
