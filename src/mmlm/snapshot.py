@@ -1,7 +1,8 @@
 """Pre-cutoff views of the data. Feature builders receive only a SeasonSnapshot.
 
 A SeasonSnapshot for season S holds:
-- regular-season games of season S with DayNum < cutoff,
+- regular-season games of season S with DayNum < cutoff, as compact results and, if the
+  data has them, as box scores (detailed results),
 - the tournament seeds of season S (published on Selection Sunday),
 - complete game data (regular season and tournament) for seasons before S,
 - ranking rows (Massey ordinals) of season S with RankingDayNum < ranking_cutoff, plus
@@ -36,6 +37,7 @@ class SeasonSnapshot:
     _past_tourney: pd.DataFrame
     ranking_cutoff: int = 0
     _massey: pd.DataFrame | None = None
+    _regular_season_detailed: pd.DataFrame | None = None
 
     # Each accessor returns a copy, so a builder cannot change the shared frames.
     @property
@@ -59,11 +61,20 @@ class SeasonSnapshot:
         """Massey ordinals, or None if the gender has no ranking file."""
         return None if self._massey is None else self._massey.copy()
 
+    @property
+    def regular_season_detailed(self) -> pd.DataFrame | None:
+        """Box scores of the pre-cutoff games of season S, or None if the data has none."""
+        d = self._regular_season_detailed
+        return None if d is None else d.copy()
+
     def check(self) -> None:
         """Raise LeakError if any row breaks the no-leak rule."""
-        rs = self._regular_season
-        if len(rs) and ((rs.Season != self.season).any() or (rs.DayNum >= self.cutoff).any()):
-            raise LeakError(f"Snapshot {self.season}: regular season has post-cutoff rows.")
+        for name in ("_regular_season", "_regular_season_detailed"):
+            rs = getattr(self, name)
+            if rs is None or not len(rs):
+                continue
+            if (rs.Season != self.season).any() or (rs.DayNum >= self.cutoff).any():
+                raise LeakError(f"Snapshot {self.season}: {name} has post-cutoff rows.")
         for name in ("_past_regular_season", "_past_tourney"):
             df = getattr(self, name)
             if len(df) and (df.Season >= self.season).any():
@@ -94,6 +105,10 @@ def make_snapshot(
         m = raw.massey
         keep = (m.Season < season) | ((m.Season == season) & (m.RankingDayNum < ranking_cutoff))
         massey = m[keep].reset_index(drop=True)
+    detailed = None
+    if raw.regular_season_detailed is not None:
+        d = raw.regular_season_detailed
+        detailed = d[(d.Season == season) & (d.DayNum < cutoff)].reset_index(drop=True)
     snap = SeasonSnapshot(
         season=season,
         gender=raw.gender,
@@ -104,6 +119,7 @@ def make_snapshot(
         _past_tourney=raw.tourney[raw.tourney.Season < season].reset_index(drop=True),
         ranking_cutoff=ranking_cutoff,
         _massey=massey,
+        _regular_season_detailed=detailed,
     )
     snap.check()
     return snap
