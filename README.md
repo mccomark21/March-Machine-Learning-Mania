@@ -2,6 +2,12 @@
 
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 
+<p align="center">
+  <img src="assets/ascii/laettner-1992.svg" alt="ASCII animation: Grant Hill throws a full-court pass to Christian Laettner, who catches the ball, turns, and hits the buzzer-beater to win the 1992 East Regional Final, Duke 104, Kentucky 103. The crowd celebrates, a slow-motion replay shows the shot again, and the crowd celebrates again." width="100%">
+</p>
+
+<p align="center"><sub>Christian Laettner, 1992 East Regional Final. Run it in a terminal: <code>python assets/ascii/laettner-1992.py</code></sub></p>
+
 This repo is a workbench for the yearly Kaggle
 [March Machine Learning Mania](https://www.kaggle.com/competitions?search=march+machine+learning+mania)
 competitions. One code base serves every year. Each year gets its own config folder in
