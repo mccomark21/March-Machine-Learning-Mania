@@ -1,4 +1,5 @@
 [project]
+license = "MIT"
 name = "mmlm"
 version = "0.1.0"
 description = "Kaggle March Machine Learning Mania: no-leak backtests and submissions"

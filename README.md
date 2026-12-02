@@ -1,6 +1,6 @@
 # March Machine Learning Mania
 
-![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 <p align="center">
   <img src="assets/ascii/laettner-1992.svg" alt="ASCII animation: Grant Hill throws a full-court pass to Christian Laettner, who catches the ball, turns, and hits the buzzer-beater to win the 1992 East Regional Final, Duke 104, Kentucky 103. The crowd celebrates, a slow-motion replay shows the shot again, and the crowd celebrates again." width="100%">
@@ -163,3 +163,7 @@ Wiki pages record history. Each claim has a date and the commit at which it was 
 
 Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before you make a change. A change that
 breaks a rule in that file does not merge.
+
+## License
+
+This project uses the [MIT License](LICENSE).
