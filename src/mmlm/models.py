@@ -23,12 +23,14 @@ from mmlm.features import (
     mean_margin,
     seed_number,
 )
+from mmlm.harness import brier, check_train_seasons
 from mmlm.ratings import (
     MarginParams,
     elo_carryover,
     margin_rating,
     margin_rating_v2,
     massey_aggregate,
+    massey_log_mean,
 )
 from mmlm.womens import (
     CalibratedLogistic,
@@ -330,6 +332,119 @@ def womens(name: str, builders: list[FeatureBuilder], calibrate: bool) -> Gender
     )
 
 
+# The margin model with the rating features added: margin rating and the mean log rank
+# over nine Massey systems. The seed is already in MARGIN_BUILDERS.
+MARGIN_RATING_BUILDERS = [*MARGIN_BUILDERS, margin_rating, massey_log_mean]
+
+
+def margin_ratings_logistic() -> MarginModel:
+    return MarginModel(
+        name="margin_xgb_ratings_logistic",
+        builders=MARGIN_RATING_BUILDERS,
+        calibration="logistic",
+    )
+
+
+def prefixed(builder: FeatureBuilder, tag: str) -> FeatureBuilder:
+    """Return a builder that gives each output column of `builder` the prefix `tag`."""
+
+    def build(snap):
+        return builder(snap).add_prefix(tag)
+
+    build.__name__ = f"{tag}{getattr(builder, '__name__', 'builder')}"
+    return build
+
+
+def _fit_component(model, x: pd.DataFrame, y: np.ndarray, margin: np.ndarray):
+    if getattr(model, "uses_margin", False):
+        return model.fit(x, y, margin=margin)
+    return model.fit(x, y)
+
+
+@dataclass
+class BlendModel:
+    """A weighted mean of the probabilities of two models: w * p0 + (1 - w) * p1.
+
+    Each component gets only its own feature columns. The blend prefixes the columns of
+    component i with "c<i>__" and strips the prefix again before the component sees them.
+
+    The fit chooses w with nested forward-only validation inside the training rows. For
+    each training season t after the first, the components train on the seasons before t
+    and predict t. The w on `weight_grid` with the lowest Brier score over these
+    out-of-fold predictions wins. With fewer than two training seasons, w is
+    `default_weight`. Then both components train on all training rows.
+    """
+
+    name: str
+    components: tuple
+    weight_grid: tuple = tuple(np.round(np.linspace(0.0, 1.0, 21), 2))
+    default_weight: float = 0.5
+    uses_margin: bool = True
+    uses_season: bool = True
+    weight_: float = field(default=float("nan"), repr=False)
+    _models: list = field(default=None, repr=False)
+
+    def __post_init__(self):
+        if len(self.components) != 2:
+            raise ValueError("A blend needs exactly two component model factories.")
+        self.builders = [
+            prefixed(b, self._tag(i)) for i, f in enumerate(self.components) for b in f().builders
+        ]
+
+    @staticmethod
+    def _tag(i: int) -> str:
+        return f"c{i}__"
+
+    def _cols(self, x: pd.DataFrame, i: int) -> pd.DataFrame:
+        tag = self._tag(i)
+        cols = [c for c in x.columns if c.startswith(tag)]
+        return x[cols].rename(columns=lambda c: c[len(tag) :])
+
+    def _fit_all(self, x, y, margin) -> list:
+        return [
+            _fit_component(f(), self._cols(x, i), y, margin) for i, f in enumerate(self.components)
+        ]
+
+    def _probs(self, models, x) -> list[np.ndarray]:
+        return [m.predict(self._cols(x, i)) for i, m in enumerate(models)]
+
+    def fit(self, x: pd.DataFrame, y: np.ndarray, margin: np.ndarray, season: np.ndarray):
+        y, margin, season = np.asarray(y), np.asarray(margin, dtype=float), np.asarray(season)
+        oof_p, oof_y = [], []
+        for t in sorted(set(season.tolist()))[1:]:
+            tr, te = season < t, season == t
+            check_train_seasons(season[tr], t)
+            models = self._fit_all(x[tr], y[tr], margin[tr])
+            oof_p.append(np.column_stack(self._probs(models, x[te])))
+            oof_y.append(y[te])
+        if oof_p:
+            p, yy = np.vstack(oof_p), np.concatenate(oof_y)
+            losses = [brier(w * p[:, 0] + (1 - w) * p[:, 1], yy) for w in self.weight_grid]
+            self.weight_ = float(self.weight_grid[int(np.argmin(losses))])
+        else:
+            self.weight_ = self.default_weight
+        self._models = self._fit_all(x, y, margin)
+        return self
+
+    def predict(self, x: pd.DataFrame) -> np.ndarray:
+        p0, p1 = self._probs(self._models, x)
+        return self.weight_ * p0 + (1.0 - self.weight_) * p1
+
+
+def blend_ratings_margin() -> BlendModel:
+    return BlendModel(
+        name="blend_ratings_lr_full_margin_xgb_logistic",
+        components=(ratings_model, margin_logistic),
+    )
+
+
+def blend_ratings_margin_ratings() -> BlendModel:
+    return BlendModel(
+        name="blend_ratings_lr_full_margin_xgb_ratings_logistic",
+        components=(ratings_model, margin_ratings_logistic),
+    )
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -349,4 +464,7 @@ MODELS = {
     ),
     **{f"ratings_v2_{k}": partial(ratings_v2, k) for k in MARGIN_VARIANTS},
     "ratings_v2_nested": ratings_v2_nested,
+    "margin_ratings_logistic": margin_ratings_logistic,
+    "blend_ratings_margin": blend_ratings_margin,
+    "blend_ratings_margin_ratings": blend_ratings_margin_ratings,
 }

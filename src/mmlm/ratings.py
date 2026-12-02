@@ -228,3 +228,12 @@ def margin_rating_v2(snap: SeasonSnapshot, p: MarginParams, name: str) -> pd.Dat
     off = beta[:m] - beta[:m].mean()
     dfn = beta[m : 2 * m] - beta[m : 2 * m].mean()
     return pd.DataFrame({cols[0]: off, cols[1]: dfn}, index=pd.Index(teams, name="TeamID"))
+
+
+def massey_log_mean(snap: SeasonSnapshot) -> pd.DataFrame:
+    """Only the `massey_log_mean` column: the mean log rank of `massey_aggregate`.
+
+    The name differs from `massey_median`, so that this builder can join `massey_ranks`.
+    """
+    agg = massey_aggregate(snap)
+    return agg[["massey_mean"]].rename(columns={"massey_mean": "massey_log_mean"})

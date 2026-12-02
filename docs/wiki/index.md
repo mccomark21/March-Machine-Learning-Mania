@@ -1,4 +1,4 @@
-# Wiki index
+﻿# Wiki index
 
 Wiki pages record history. Each claim has a date and the commit at which it was true.
 Do not write "currently" about code without a date and a commit.
@@ -6,7 +6,7 @@ Do not write "currently" about code without a date and a commit.
 ## Decisions
 
 - [No-leak policy](decisions/no-leak-policy.md): the Selection Sunday cutoff and how the code enforces it.
-- [Kaggle uploads](decisions/kaggle-uploads.md) — 2026-12-02: standing approval for 2026 late submissions, and its conditions.
+- [Kaggle uploads](decisions/kaggle-uploads.md) â€” 2026-12-02: standing approval for 2026 late submissions, and its conditions.
 - [Repo layout](decisions/repo-layout.md): where the config, code, data, results, and docs go.
 
 ## How-to
@@ -20,6 +20,7 @@ Do not write "currently" about code without a date and a commit.
 - [Women's-specific models](experiments/womens.md): a symmetric logistic regression with tuned C and slope for the women, `ratings_lr_full` for the men. Women 0.14269 vs. 0.14542, mean 0.16642 (2026-12-02, `6ad1348`).
 - [Ratings v2](experiments/ratings-v2.md): tuned margin rating without Elo (ridge strength, cap, recency, per-possession, offense/defense, nested selection). Best mean Brier 0.16647 (men 0.18960, women 0.14334), `ratings_v2_a01_poss` (2026-12-02, `42a33c7`).
 - [Margin regression plus map](experiments/margin-spline.md): XGBoost on point margin with box-score, adjusted, and Massey features, 2026-12-02. Best mean Brier 0.17138 (men 0.19224, women 0.15051).
+- [Blend and combined margin model](experiments/blend.md): nested forward-only blend weights and the margin model with rating features, 2026-12-02 (`28583b5`). Best mean Brier 0.16727 (men 0.18890, women 0.14564).
 
 ## Targets and plans
 
@@ -28,8 +29,8 @@ Do not write "currently" about code without a date and a commit.
 
 ## Competition winners
 
-Sources: the research notes [winners 2014–2019](../research/winners-2014-2019.md) and
-[winners 2021–2026](../research/winners-2021-2026.md), both dated 2026-12-02.
+Sources: the research notes [winners 2014â€“2019](../research/winners-2014-2019.md) and
+[winners 2021â€“2026](../research/winners-2021-2026.md), both dated 2026-12-02.
 
 - [2014](winners/2014.md): Lopez and Matthews, log loss 0.52951, spread and KenPom logistic regressions.
 - [2015](winners/2015.md): Zach Bradshaw. Score and method not confirmed.
