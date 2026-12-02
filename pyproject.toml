@@ -29,6 +29,8 @@ packages = ["src/mmlm"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# The ASCII animations are standalone art scripts, not part of the mmlm package.
+extend-exclude = ["assets"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
