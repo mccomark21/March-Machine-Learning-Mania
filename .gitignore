@@ -8,3 +8,6 @@ submissions/
 *.ipynb_checkpoints
 kaggle.json
 access_token
+
+# Agent worktrees
+.claude/worktrees/
