@@ -117,3 +117,18 @@ excludes, so git does not track the files. The folder held one CSV for each of t
 - `google-cloud-ncaa-march-madness-2020-division-1-mens-tournament` (0 teams, cancelled year)
 
 See also [2026 winner](winners/2026.md) and [Strategy backlog](strategy-backlog.md).
+
+## 2026-12-02: combo_v1 late submission
+
+On 2026-12-02 the chief of staff uploaded `combo_v1` (built at `f9d01a2`; see
+[combo-v1](experiments/combo-v1.md)). The forward-only backtest chose it before the upload,
+with 2 variants tried and nested weights. Kaggle scored it 0.1263665, public and private.
+
+| Model | 2026 private Brier | Gap to winner (0.1097454) |
+| --- | --- | --- |
+| combo_v1 | 0.1263665 | +0.0166211 |
+| ratings_lr_full | 0.1271270 | +0.0173816 |
+
+The backtest gain from ratings_lr_full to combo_v1 was 0.00215 (0.16778 to 0.16563). The
+2026 gain was 0.00076. One season is a noisy check, so this does not show that the backtest
+overstates the gain.
