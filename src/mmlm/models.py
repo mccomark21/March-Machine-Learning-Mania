@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 import pandas as pd
@@ -22,7 +23,13 @@ from mmlm.features import (
     mean_margin,
     seed_number,
 )
-from mmlm.ratings import elo_carryover, margin_rating, massey_aggregate
+from mmlm.ratings import (
+    MarginParams,
+    elo_carryover,
+    margin_rating,
+    margin_rating_v2,
+    massey_aggregate,
+)
 from mmlm.womens import (
     CalibratedLogistic,
     GenderSplitModel,
@@ -172,6 +179,110 @@ def seed_only() -> LogisticModel:
     return LogisticModel(name="ratings_lr_seed_only", builders=[seed_number])
 
 
+# Tuned margin ratings (ratings v2). Each variant changes one setting of the v1 margin
+# rating (alpha 1, cap 30, equal weights), except where the key names two changes.
+MARGIN_VARIANTS = {
+    "base": MarginParams(),
+    "hl30": MarginParams(half_life=30.0),
+    "hl60": MarginParams(half_life=60.0),
+    "cap15": MarginParams(cap=15.0),
+    "cap20": MarginParams(cap=20.0),
+    "nocap": MarginParams(cap=1000.0),
+    "a01": MarginParams(alpha=0.1),
+    "a5": MarginParams(alpha=5.0),
+    "a20": MarginParams(alpha=20.0),
+    "poss": MarginParams(per_poss=True, cap=40.0),
+    "od": MarginParams(split=True),
+    # Second round, after alpha 0.1 was the best single change.
+    "a001": MarginParams(alpha=0.01),
+    "a01_poss": MarginParams(alpha=0.1, per_poss=True, cap=40.0),
+    "a01_nocap": MarginParams(alpha=0.1, cap=1000.0),
+}
+
+
+def margin_builder(key: str, p: MarginParams | None = None) -> FeatureBuilder:
+    """Return a builder for the margin variant `key`. Its columns start with `mr_<key>`."""
+    params = MARGIN_VARIANTS[key] if p is None else p
+    b = partial(margin_rating_v2, p=params, name=f"mr_{key}")
+    b.__name__ = f"margin_rating_v2_{key}"
+    return b
+
+
+def ratings_v2(key: str, C: float = 1.0) -> LogisticModel:
+    """Seed, one margin variant, and the Massey aggregate. No Elo."""
+    suffix = key if C == 1.0 else f"{key}_C{C:g}"
+    return LogisticModel(
+        name=f"ratings_v2_{suffix}",
+        builders=[seed_number, margin_builder(key), massey_aggregate],
+        C=C,
+    )
+
+
+@dataclass
+class NestedLogistic:
+    """Logistic regression that picks its feature set and C inside the training rows.
+
+    Each candidate is a list of column prefixes. The fit scores each (candidate, C) pair by a
+    forward-only inner loop: for each of the last `inner_seasons` training seasons t, fit on
+    the training seasons before t and score Brier on t. The best pair is then fit on all
+    training rows. No row of the scored season reaches the fit, so the choice is nested.
+    """
+
+    name: str
+    builders: list[FeatureBuilder]
+    candidates: dict[str, list[str]]
+    Cs: tuple[float, ...] = (0.1, 1.0, 10.0)
+    inner_seasons: int = 4
+    uses_season: bool = True
+    choice: tuple[str, float] | None = None
+    _model: LogisticModel | None = field(default=None, repr=False)
+    _cols: list[str] | None = field(default=None, repr=False)
+
+    def _columns(self, x: pd.DataFrame, prefixes: list[str]) -> list[str]:
+        return [c for c in x.columns if any(c.startswith(p) for p in prefixes)]
+
+    def fit(self, x: pd.DataFrame, y: np.ndarray, season: np.ndarray) -> NestedLogistic:
+        y = np.asarray(y)
+        season = np.asarray(season)
+        seasons = sorted(set(season.tolist()))
+        inner = [t for t in seasons[1:]][-self.inner_seasons :]
+        best = None
+        for cand, prefixes in self.candidates.items():
+            cols = self._columns(x, prefixes)
+            for c in self.Cs:
+                if not inner:
+                    score = 0.0
+                else:
+                    losses = []
+                    for t in inner:
+                        tr, te = season < t, season == t
+                        m = LogisticModel(name="inner", builders=[], C=c)
+                        m.fit(x.loc[tr, cols], y[tr])
+                        losses.append(float(np.mean((m.predict(x.loc[te, cols]) - y[te]) ** 2)))
+                    score = float(np.mean(losses))
+                if best is None or score < best[0]:
+                    best = (score, cand, c, cols)
+        _, cand, c, cols = best
+        self.choice = (cand, c)
+        self._cols = cols
+        self._model = LogisticModel(name="final", builders=[], C=c).fit(x[cols], y)
+        return self
+
+    def predict(self, x: pd.DataFrame) -> np.ndarray:
+        return self._model.predict(x[self._cols])
+
+
+def ratings_v2_nested() -> NestedLogistic:
+    """Pick the margin variant and C per fold by inner forward validation."""
+    keys = list(MARGIN_VARIANTS)
+    base = ["seed_diff", "massey_"]
+    return NestedLogistic(
+        name="ratings_v2_nested",
+        builders=[seed_number, massey_aggregate] + [margin_builder(k) for k in keys],
+        candidates={k: base + [f"mr_{k}_diff", f"mr_{k}_off", f"mr_{k}_def"] for k in keys},
+    )
+
+
 MARGIN_BUILDERS = [seed_number, elo, mean_margin, box_score_stats, adjusted_ratings, massey_ranks]
 
 
@@ -236,4 +347,6 @@ MODELS = {
     "womens_recency_cal": lambda: womens(
         "recency_cal", [seed_number, recency_margin_rating, schedule_strength], True
     ),
+    **{f"ratings_v2_{k}": partial(ratings_v2, k) for k in MARGIN_VARIANTS},
+    "ratings_v2_nested": ratings_v2_nested,
 }

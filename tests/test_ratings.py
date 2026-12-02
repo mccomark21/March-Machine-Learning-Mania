@@ -143,5 +143,5 @@ def test_massey_aggregate_empty_without_rankings(raws, cfg):
 @pytest.mark.parametrize("name", [n for n in MODELS if n.startswith("ratings")])
 def test_rating_models_run_in_harness(raws, cfg, name):
     result = backtest(cfg, raws, MODELS[name])
-    assert result["model"].startswith("ratings_lr_")
+    assert result["model"].startswith(("ratings_lr_", "ratings_v2_"))
     assert all(0.0 <= v <= 1.0 for d in result["scores"].values() for v in d.values())
