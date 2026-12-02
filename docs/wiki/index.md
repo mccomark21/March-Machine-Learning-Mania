@@ -7,6 +7,7 @@ Do not write "currently" about code without a date and a commit.
 
 - [No-leak policy](decisions/no-leak-policy.md): the Selection Sunday cutoff and how the code enforces it.
 - [Kaggle uploads](decisions/kaggle-uploads.md) â€” 2026-12-02: standing approval for 2026 late submissions, and its conditions.
+- [Two-track proposal](decisions/two-track-proposal.md): open since 2026-12-02. A strict benchmark track, and a 2027 track that allows pre-deadline market data and a variance strategy.
 - [Repo layout](decisions/repo-layout.md): where the config, code, data, results, and docs go.
 
 ## How-to
