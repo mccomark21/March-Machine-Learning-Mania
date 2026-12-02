@@ -1,0 +1,35 @@
+# Competition config for March Machine Learning Mania 2026.
+# All code reads the target year from this folder. Copy it to add a new year.
+year: 2026
+kaggle_slug: march-machine-learning-mania-2026
+url: https://www.kaggle.com/competitions/march-machine-learning-mania-2026
+metric: brier
+
+# Selection Sunday cutoff. Kaggle's data description states that DayNum 132 is
+# Selection Sunday. Features for season S may use only rows with
+# Season == S and DayNum < selection_sunday_cutoff, plus complete earlier seasons.
+selection_sunday_cutoff: 133
+
+submission:
+  # Example ID: 2026_1101_1102. The lower TeamID comes first.
+  id_format: "{season}_{low_team}_{high_team}"
+  id_column: ID
+  pred_column: Pred
+  sample_file: SampleSubmissionStage2.csv
+
+genders:
+  M:
+    regular_season: MRegularSeasonCompactResults.csv
+    tourney: MNCAATourneyCompactResults.csv
+    seeds: MNCAATourneySeeds.csv
+    teams: MTeams.csv
+  W:
+    regular_season: WRegularSeasonCompactResults.csv
+    tourney: WNCAATourneyCompactResults.csv
+    seeds: WNCAATourneySeeds.csv
+    teams: WTeams.csv
+
+backtest:
+  first_season: 2015
+  last_season: 2025
+  skip_seasons: [2020]
