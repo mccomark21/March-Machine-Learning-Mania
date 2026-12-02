@@ -121,11 +121,16 @@ def fit_model(model_factory, train: pd.DataFrame, feat_cols: list[str]):
     """Fit a new model on the training rows.
 
     A model with `uses_margin = True` also gets the point-margin label of the training rows.
+    A model with `uses_season = True` also gets the season of each training row. The season
+    is a fold label for nested validation inside the training rows, never a feature.
     """
     m = model_factory()
+    kwargs = {}
     if getattr(m, "uses_margin", False):
-        return m.fit(train[feat_cols], train.y.to_numpy(), margin=train.margin.to_numpy())
-    return m.fit(train[feat_cols], train.y.to_numpy())
+        kwargs["margin"] = train.margin.to_numpy()
+    if getattr(m, "uses_season", False):
+        kwargs["season"] = train.season.to_numpy()
+    return m.fit(train[feat_cols], train.y.to_numpy(), **kwargs)
 
 
 def fit_and_score(

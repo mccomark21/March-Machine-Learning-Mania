@@ -141,3 +141,12 @@ def massey_aggregate(snap: SeasonSnapshot) -> pd.DataFrame:
     last = last.assign(log_rank=np.log(last.OrdinalRank.astype(float)))
     agg = last.groupby("TeamID").log_rank.agg(["mean", "median"])
     return agg.rename(columns={"mean": "massey_mean", "median": "massey_median"})
+
+
+def massey_log_mean(snap: SeasonSnapshot) -> pd.DataFrame:
+    """Only the `massey_log_mean` column: the mean log rank of `massey_aggregate`.
+
+    The name differs from `massey_median`, so that this builder can join `massey_ranks`.
+    """
+    agg = massey_aggregate(snap)
+    return agg[["massey_mean"]].rename(columns={"massey_mean": "massey_log_mean"})
