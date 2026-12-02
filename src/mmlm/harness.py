@@ -20,6 +20,7 @@ from mmlm.config import REPO_ROOT, CompetitionConfig
 from mmlm.data import RawData
 from mmlm.features import build_team_features, pair_features
 from mmlm.snapshot import LeakError, make_snapshot
+from mmlm.womens import gender_factory
 
 RESULTS_CSV = REPO_ROOT / "experiments" / "results.csv"
 RESULTS_FIELDS = [
@@ -187,7 +188,8 @@ def backtest(
             raise ValueError(
                 f"The {gender} data has no tournament results for season {holdout_season}."
             )
-        builders = model_factory().builders
+        factory = gender_factory(model_factory, gender)
+        builders = factory().builders
         frames = [
             season_games(raw, s, cfg.selection_sunday_cutoff, builders, cfg.first_tournament_daynum)
             for s in pool
@@ -196,7 +198,7 @@ def backtest(
         scores[gender] = {}
         unscored[gender] = []
         for s in scored:
-            score = fit_and_score(model_factory, data, s, mode, game_set)
+            score = fit_and_score(factory, data, s, mode, game_set)
             if score is None:
                 unscored[gender].append(s)
             else:

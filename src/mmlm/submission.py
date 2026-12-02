@@ -13,6 +13,7 @@ from mmlm.data import RawData
 from mmlm.features import build_team_features, pair_features
 from mmlm.harness import NON_FEATURES, check_train_seasons, fit_model, season_games
 from mmlm.snapshot import make_snapshot
+from mmlm.womens import gender_factory
 
 # Kaggle TeamIDs: men's IDs start with 1, women's IDs start with 3.
 GENDER_ID_PREFIX = {"M": "1", "W": "3"}
@@ -66,14 +67,15 @@ def write_submission(
     preds = pd.Series(np.nan, index=sample.index)
     cutoff, rank_cutoff = cfg.selection_sunday_cutoff, cfg.first_tournament_daynum
     for gender, raw in raws.items():
-        builders = model_factory().builders
+        factory = gender_factory(model_factory, gender)
+        builders = factory().builders
         train = pd.concat(
             [season_games(raw, s, cutoff, builders, rank_cutoff) for s in cfg.backtest_seasons()],
             ignore_index=True,
         )
         check_train_seasons(train.season, cfg.year)
         cols = [c for c in train.columns if c not in NON_FEATURES]
-        model = fit_model(model_factory, train, cols)
+        model = fit_model(factory, train, cols)
         team_feats = build_team_features(
             make_snapshot(raw, cfg.year, cutoff, rank_cutoff), builders
         )
