@@ -132,3 +132,31 @@ with 2 variants tried and nested weights. Kaggle scored it 0.1263665, public and
 The backtest gain from ratings_lr_full to combo_v1 was 0.00215 (0.16778 to 0.16563). The
 2026 gain was 0.00076. One season is a noisy check, so this does not show that the backtest
 overstates the gain.
+
+## 2026-12-02: the winner's model without manual moves
+
+On 2026-12-02 the chief of staff uploaded `winner2026_model` (built at `63707ed`, see
+[winner2026-model](experiments/winner2026-model.md)). It ports harry's model without the
+injury deductions and without the edge sharpening. The upload was decided before the score was
+known, to measure how much of the win came from the model. It was not a selection step.
+
+| Model | Backtest 2016–2025 mean | 2026 private Brier |
+| --- | --- | --- |
+| winner2026_model (no manual moves) | 0.17450 | 0.1145202 |
+| combo_v1 | 0.16563 | 0.1263665 |
+| harry, actual entry | not known | 0.1097454 |
+
+What this shows (chief of staff's reading, 2026-12-02):
+
+1. The model alone accounts for most of the win. It would have placed about 2nd (2nd place
+   scored 0.1149886). The manual moves added about 0.0048.
+2. The backtest ranks the two models in the opposite order from 2026. On 2016–2025,
+   winner2026_model is 0.0089 worse than combo_v1. On 2026 it is 0.0118 better. One season is
+   a weak signal of model quality. A model that suits a low-upset year can do badly over ten
+   years.
+3. So "beat the 2026 winner" under the no-leak rule depends heavily on the 2026 draw. The
+   backtest stays the selection tool, per [Kaggle uploads](decisions/kaggle-uploads.md).
+
+Open question: why does this model suit 2026? The candidate causes are sharper probabilities,
+the hand-set rating multipliers, or the AP flag. A per-season comparison of the two models'
+backtest Briers and calibration could answer it without using 2026 for selection.
