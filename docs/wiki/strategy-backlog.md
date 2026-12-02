@@ -101,6 +101,41 @@ ideas from the 2026 top 10 do not enter the backlog:
 
 See [manual overrides and gambling](methods/manual-overrides-and-gambling.md).
 
+## 2026-12-02: Plateau on Kaggle-only data
+
+Rounds 2 to 5 tried these models on the forward-only backtest (2016–2025):
+
+- [combo_v2](experiments/combo-v2.md) added quality-win points, isotonic calibration, and
+  the women's blend.
+- [combo_v3](experiments/combo-v3.md) blended combo_v1 with the winner-style model
+  ([winner2026_model](experiments/winner2026-model.md)).
+- [combo_v4](experiments/combo-v4.md) added a GLM rating, Colley and SRS ratings, time decay,
+  overtime scaling, seed averaging, and backward elimination.
+
+None of them beat [combo_v1](experiments/combo-v1.md) (backtest mean Brier 0.16563) under
+nested selection.
+
+The ablations gave small positive signals. Each number is the Brier gain that the idea
+gave inside combo_v4:
+
+- Colley and SRS: +0.0006.
+- Time decay: +0.0003.
+- GLM rating: +0.0002.
+- `combo_v4_no_bfe` scored 0.16549. This result is post-hoc.
+
+Two levers remain:
+
+1. External data dated before the deadline. See the
+   [two-track proposal](decisions/two-track-proposal.md).
+2. A variance strategy for the submission.
+
+Experiment pages: [baseline](experiments/baseline.md), [ratings](experiments/ratings.md),
+[margin spline](experiments/margin-spline.md), [women's models](experiments/womens.md),
+[ratings v2](experiments/ratings-v2.md), [blend](experiments/blend.md),
+[combo_v1](experiments/combo-v1.md), [winner2026_model](experiments/winner2026-model.md),
+[style by season](experiments/style-by-season.md), [combo_v2](experiments/combo-v2.md),
+[combo_v3](experiments/combo-v3.md), [combo_v4](experiments/combo-v4.md).
+
 ## Outside the harness score
 
 These change the submission, not the model. A model-only backtest cannot measure them. Decide

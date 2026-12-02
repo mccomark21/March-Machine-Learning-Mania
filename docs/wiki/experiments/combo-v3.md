@@ -104,3 +104,5 @@ than combo_v1, but its mean is worse.
 `uv run python -m mmlm submit --year 2026 --model combo_v3` wrote
 `submissions/2026/combo_v3.csv` (trained on seasons up to 2025). `mmlm validate` passed.
 The file is not committed and not uploaded.
+
+2026-12-02: not uploaded, because it did not beat combo_v1 on the backtest.

@@ -131,3 +131,5 @@ Keep combo_v1 as the best model. Do not upload combo_v4.
 `uv run python -m mmlm submit --year 2026 --model combo_v4` wrote
 `submissions/2026/combo_v4.csv` (trained on seasons up to 2025). `mmlm validate` passed.
 The file is not committed and not uploaded.
+
+2026-12-02: not uploaded, because it did not beat combo_v1 on the backtest.
