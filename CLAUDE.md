@@ -26,7 +26,10 @@ With no `--year`, the commands use the latest folder in `competitions/`.
 - No leak: for season S, features use only rows with `DayNum < selection_sunday_cutoff`
   of season S, plus earlier seasons. Feature builders receive a `SeasonSnapshot`, never raw
   frames. See `docs/wiki/decisions/no-leak-policy.md`.
-- Never upload a submission to Kaggle. The user must approve each upload.
+- Never upload a submission to Kaggle without approval. One standing exception: late
+  submissions to the closed 2026 competition, from a model that passed the no-leak
+  backtest. See `docs/wiki/decisions/kaggle-uploads.md`. Every other upload needs the
+  user's approval.
 - Never print or copy the Kaggle token at `~/.kaggle/access_token`.
 - Follow `CODING_STANDARDS.md`.
 - Prose follows Simplified Technical English, tier 2 structural rules.
