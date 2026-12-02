@@ -23,6 +23,12 @@ from mmlm.features import (
     seed_number,
 )
 from mmlm.ratings import elo_carryover, margin_rating, massey_aggregate
+from mmlm.womens import (
+    CalibratedLogistic,
+    GenderSplitModel,
+    recency_margin_rating,
+    schedule_strength,
+)
 
 
 @dataclass
@@ -190,6 +196,29 @@ def margin_isotonic() -> MarginModel:
     return MarginModel(name="margin_xgb_isotonic", builders=MARGIN_BUILDERS, calibration="isotonic")
 
 
+# Women's models. The men's model stays `ratings_lr_full` in each of them.
+WOMENS_FEATURES = [
+    seed_number,
+    margin_rating,
+    recency_margin_rating,
+    adjusted_ratings,
+    schedule_strength,
+]
+
+
+def womens(name: str, builders: list[FeatureBuilder], calibrate: bool) -> GenderSplitModel:
+    """Men: `ratings_lr_full`. Women: CalibratedLogistic on `builders`."""
+    return GenderSplitModel(
+        name=f"womens_{name}",
+        by_gender={
+            "M": ratings_model,
+            "W": lambda: CalibratedLogistic(
+                name=f"womens_{name}", builders=builders, calibrate=calibrate
+            ),
+        },
+    )
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -201,4 +230,10 @@ MODELS = {
     "margin_spline_clip": margin_spline_clip,
     "margin_logistic": margin_logistic,
     "margin_isotonic": margin_isotonic,
+    "womens_eff_lr": lambda: womens("eff_lr", WOMENS_FEATURES, calibrate=False),
+    "womens_eff_cal": lambda: womens("eff_cal", WOMENS_FEATURES, calibrate=True),
+    "womens_margin_cal": lambda: womens("margin_cal", [seed_number, margin_rating], True),
+    "womens_recency_cal": lambda: womens(
+        "recency_cal", [seed_number, recency_margin_rating, schedule_strength], True
+    ),
 }
