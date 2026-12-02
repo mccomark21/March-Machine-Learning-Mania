@@ -39,7 +39,7 @@ def cmd_download(cfg) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from mmlm.harness import FORWARD, LOSO, backtest, log_result, summarize
+    from mmlm.harness import FORWARD, LOSO, backtest, log_result, summarize, unscored_lines
     from mmlm.models import MODELS
     from mmlm.submission import validate, write_submission
 
@@ -83,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
         for g, d in result["scores"].items():
             for s, v in d.items():
                 print(f"{g} {s}: {v:.5f}")
+        for line in unscored_lines(result):
+            print(line)
         print(summarize(result))
         if not a.no_log:
             log_result(cfg, result)

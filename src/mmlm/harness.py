@@ -118,9 +118,16 @@ def backtest(
     if holdout_season is not None:
         if mode != FORWARD:
             raise ValueError("A holdout season works only in forward mode.")
+        earlier = [s for s in pool if s < holdout_season]
+        if not earlier:
+            raise ValueError(
+                f"No backtest season comes before holdout season {holdout_season}. "
+                "The model has no data to train on."
+            )
         scored = [holdout_season]
-        pool = [s for s in pool if s < holdout_season] + [holdout_season]
+        pool = earlier + [holdout_season]
     scores: dict[str, dict[int, float]] = {}
+    unscored: dict[str, list[int]] = {}
     name = model_factory().name
     for gender, raw in raws.items():
         if holdout_season is not None and not (raw.tourney.Season == holdout_season).any():
@@ -131,11 +138,23 @@ def backtest(
         frames = [season_games(raw, s, cfg.selection_sunday_cutoff, builders) for s in pool]
         data = pd.concat(frames, ignore_index=True)
         scores[gender] = {}
+        unscored[gender] = []
         for s in scored:
             score = fit_and_score(model_factory, data, s, mode)
-            if score is not None:
+            if score is None:
+                unscored[gender].append(s)
+            else:
                 scores[gender][s] = score
-    return {"model": name, "mode": mode, "scores": scores}
+    return {"model": name, "mode": mode, "scores": scores, "unscored": unscored}
+
+
+def unscored_lines(result: dict) -> list[str]:
+    """Return one line per season that the backtest did not score, with the reason."""
+    return [
+        f"{g} {s}: no score, because no earlier season has training rows."
+        for g, seasons in result.get("unscored", {}).items()
+        for s in seasons
+    ]
 
 
 def summarize(result: dict) -> dict:
@@ -166,8 +185,15 @@ def git_commit() -> str:
 
 
 def log_result(cfg: CompetitionConfig, result: dict, path: Path = RESULTS_CSV) -> dict:
-    """Append one row to the experiment log and return the row."""
+    """Append one row to the experiment log and return the row.
+
+    Raise ValueError if the result has no score. The log never gets a NaN mean_brier.
+    """
+    if not any(result["scores"].values()):
+        raise ValueError("The backtest result has no score. Nothing was written to the log.")
     summary = summarize(result)
+    if np.isnan(summary["mean_brier"]):
+        raise ValueError("The mean Brier score is NaN. Nothing was written to the log.")
     per_season = {f"{g}{s}": round(v, 5) for g, d in result["scores"].items() for s, v in d.items()}
     row = {
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),

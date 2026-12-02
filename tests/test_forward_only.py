@@ -11,7 +11,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mmlm.harness import FORWARD, LOSO, backtest, check_train_seasons, train_rows
+from mmlm.harness import (
+    FORWARD,
+    LOSO,
+    backtest,
+    check_train_seasons,
+    log_result,
+    train_rows,
+    unscored_lines,
+)
 from mmlm.snapshot import LeakError
 
 
@@ -98,6 +106,38 @@ def test_holdout_features_use_only_pre_cutoff_rows(raws, cfg):
 def test_holdout_without_tournament_results_raises(raws, cfg, spy):
     with pytest.raises(ValueError, match="no tournament results"):
         backtest(cfg, raws, spy, holdout_season=cfg.year + 1)
+
+
+def test_holdout_with_no_earlier_season_raises(raws, cfg, spy):
+    first = cfg.backtest_seasons()[0]
+    with pytest.raises(ValueError, match="No backtest season comes before"):
+        backtest(cfg, raws, spy, holdout_season=first)
+    assert spy.fits == []
+
+
+def test_forward_backtest_reports_the_unscored_first_season(raws, cfg, spy):
+    result = backtest(cfg, raws, spy)
+    first = cfg.backtest_seasons()[0]
+    assert result["unscored"] == {"M": [first], "W": [first]}
+    lines = unscored_lines(result)
+    assert len(lines) == 2
+    assert all(str(first) in line and "no score" in line for line in lines)
+
+
+def test_log_result_refuses_an_empty_result(cfg, tmp_path):
+    path = tmp_path / "results.csv"
+    empty = {"model": "m", "mode": FORWARD, "scores": {"M": {}, "W": {}}}
+    with pytest.raises(ValueError, match="no score"):
+        log_result(cfg, empty, path)
+    assert not path.exists()
+
+
+def test_log_result_refuses_a_nan_score(cfg, tmp_path):
+    path = tmp_path / "results.csv"
+    nan = {"model": "m", "mode": FORWARD, "scores": {"M": {2019: float("nan")}}}
+    with pytest.raises(ValueError, match="NaN"):
+        log_result(cfg, nan, path)
+    assert not path.exists()
 
 
 def test_train_rows_guard_rejects_season_s_and_later():
