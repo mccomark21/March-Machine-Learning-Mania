@@ -11,6 +11,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from mmlm.features import FeatureBuilder, elo, mean_margin, seed_number
+from mmlm.ratings import elo_carryover, margin_rating, massey_aggregate
 
 
 @dataclass
@@ -37,4 +38,26 @@ def baseline() -> LogisticModel:
     )
 
 
-MODELS = {"baseline": baseline}
+# Rating models. Each ablation drops one feature group from the full set.
+RATING_GROUPS = {"elo": elo_carryover, "margin": margin_rating, "massey": massey_aggregate}
+
+
+def ratings_model(drop: str | None = None) -> LogisticModel:
+    """Seed plus the rating groups, without the group `drop`."""
+    builders = [seed_number] + [b for g, b in RATING_GROUPS.items() if g != drop]
+    suffix = "full" if drop is None else f"no_{drop}"
+    return LogisticModel(name=f"ratings_lr_{suffix}", builders=builders)
+
+
+def seed_only() -> LogisticModel:
+    return LogisticModel(name="ratings_lr_seed_only", builders=[seed_number])
+
+
+MODELS = {
+    "baseline": baseline,
+    "ratings": ratings_model,
+    "ratings_no_elo": lambda: ratings_model("elo"),
+    "ratings_no_margin": lambda: ratings_model("margin"),
+    "ratings_no_massey": lambda: ratings_model("massey"),
+    "ratings_seed_only": seed_only,
+}

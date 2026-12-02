@@ -16,6 +16,7 @@ Do not write "currently" about code without a date and a commit.
 ## Experiments
 
 - [Baseline](experiments/baseline.md): the seed, Elo, and margin logistic regression model and its backtest status.
+- [Rating features](experiments/ratings.md): carryover Elo, ridge margin rating, and Massey aggregate with seed in a logistic regression. Mean Brier 0.16778 vs. baseline 0.17459 (2026-12-02, `cf3d7db`), with ablation.
 
 ## Targets and plans
 

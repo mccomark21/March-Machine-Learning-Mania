@@ -195,6 +195,21 @@ def backtest(
     }
 
 
+def tune_elo_params(cfg: CompetitionConfig, raws: dict[str, RawData], grid) -> dict:
+    """Rank Elo parameter sets per gender on the snapshot of the first backtest season.
+
+    The tuning uses only seasons before the first backtest season, so no scored fold
+    and no later season affects the choice. Return {gender: [(params, log loss), ...]}.
+    """
+    from mmlm.ratings import tune_elo
+
+    first = cfg.backtest_seasons()[0]
+    return {
+        g: tune_elo(make_snapshot(raw, first, cfg.selection_sunday_cutoff), grid)
+        for g, raw in raws.items()
+    }
+
+
 def unscored_lines(result: dict) -> list[str]:
     """Return one line per season that the backtest did not score, with the reason."""
     return [
