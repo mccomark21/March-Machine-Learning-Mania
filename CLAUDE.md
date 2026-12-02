@@ -15,6 +15,7 @@ uv run python -m mmlm backtest --year 2026   # forward-only; appends one row to 
 uv run python -m mmlm backtest --year 2026 --holdout-season 2026   # score 2026 only, train on earlier seasons
 uv run python -m mmlm submit --year 2026     # writes submissions/<year>/<model>.csv, no upload
 uv run python -m mmlm validate --year 2026 --file submissions/2026/baseline.csv
+uv run python -m mmlm upload --year 2026 --file submissions/2026/baseline.csv --message "..."   # guarded, see below
 uv run python -m pytest
 uv run ruff check . && uv run ruff format --check .
 ```

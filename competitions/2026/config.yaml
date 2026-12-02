@@ -5,6 +5,12 @@ kaggle_slug: march-machine-learning-mania-2026
 url: https://www.kaggle.com/competitions/march-machine-learning-mania-2026
 metric: brier
 
+# Upload guard for `mmlm upload`. The user approved late submissions to this closed
+# competition on 2026-12-02. See docs/wiki/decisions/kaggle-uploads.md. Do not copy these
+# keys to a new year: each year needs its own human decision.
+upload_allowlist: [march-machine-learning-mania-2026]
+late_submission_allowed: true
+
 # Selection Sunday cutoff. Kaggle's data description states that DayNum 132 is
 # Selection Sunday. Features for season S may use only rows with
 # Season == S and DayNum < selection_sunday_cutoff, plus complete earlier seasons.

@@ -33,7 +33,10 @@ A reviewer can check each rule below against a diff. A change that breaks a rule
 ## Submissions
 
 14. Every submission file passes `mmlm.submission.validate`.
-15. No code uploads to Kaggle. The user uploads after approval.
+15. Only `mmlm upload` uploads to Kaggle. It refuses unless the competition slug is in
+    `upload_allowlist` and `late_submission_allowed` is true in the year's config. Only a
+    human decision adds these keys. Every upload appends one row to
+    `experiments/kaggle_scores.csv`. Commit that row.
 
 ## Code and tests
 

@@ -22,6 +22,10 @@ class CompetitionConfig:
     submission: dict[str, Any]
     genders: dict[str, dict[str, str]]
     backtest: dict[str, Any]
+    # Upload guard. `mmlm upload` refuses unless kaggle_slug is in upload_allowlist and
+    # late_submission_allowed is true. Only a human decision adds these keys to a config.
+    upload_allowlist: tuple[str, ...] = ()
+    late_submission_allowed: bool = False
 
     @property
     def raw_dir(self) -> Path:
@@ -55,4 +59,6 @@ def load_config(year: int | None = None, path: Path | None = None) -> Competitio
         submission=data["submission"],
         genders=data["genders"],
         backtest=data["backtest"],
+        upload_allowlist=tuple(data.get("upload_allowlist") or ()),
+        late_submission_allowed=data.get("late_submission_allowed") is True,
     )

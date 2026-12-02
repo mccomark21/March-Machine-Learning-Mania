@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     from mmlm.submission import validate, write_submission
 
     p = argparse.ArgumentParser(prog="mmlm")
-    p.add_argument("command", choices=["download", "backtest", "submit", "validate"])
+    p.add_argument("command", choices=["download", "backtest", "submit", "validate", "upload"])
     p.add_argument("--year", type=int, default=None, help="Config year. Default: latest.")
     p.add_argument("--model", default="baseline", choices=sorted(MODELS))
     p.add_argument("--no-log", action="store_true", help="Do not append to results.csv.")
@@ -73,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Backtest only. Leave First Four (play-in) games out of the score.",
     )
-    p.add_argument("--file", type=Path, help="Submission file for the validate command.")
+    p.add_argument("--file", type=Path, help="Submission file for validate and upload.")
+    p.add_argument("--message", default=None, help="Upload only. The Kaggle submission message.")
     a = p.parse_args(argv)
     cfg = load_config(a.year)
 
@@ -86,6 +87,22 @@ def main(argv: list[str] | None = None) -> int:
         errors = validate(cfg, pd.read_csv(a.file), sample)
         print("\n".join(errors) or "The submission is valid.")
         return 1 if errors else 0
+
+    if a.command == "upload":
+        if a.file is None or not a.message:
+            p.error("upload needs --file and --message.")
+        from mmlm.upload import UploadRefused, upload
+
+        try:
+            row = upload(cfg, a.file, a.message)
+        except UploadRefused as exc:
+            print(f"Upload refused: {exc}", file=sys.stderr)
+            return 2
+        print(
+            f"Kaggle scored {row['file']}: public {row['public_score']}, "
+            f"private {row['private_score']}. The row is in experiments/kaggle_scores.csv."
+        )
+        return 0
 
     raws = {g: load_raw(cfg, g) for g in cfg.genders}
     factory = MODELS[a.model]
