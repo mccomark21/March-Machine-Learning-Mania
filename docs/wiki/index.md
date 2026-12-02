@@ -25,6 +25,7 @@ Do not write "currently" about code without a date and a commit.
 - [combo_v1](experiments/combo-v1.md): per-gender routing. Men: nested blend of a symmetric ratings v2 model and the margin model. Women: `womens_margin_cal`. Mean Brier 0.16563 (men 0.18856, women 0.14269), 2026-12-02 (`f9d01a2`).
 - [winner2026_model](experiments/winner2026-model.md): port of the 2026 winner's model without injury deductions or edge sharpening. Mean Brier 0.17450 (men 0.19771, women 0.15128) vs. combo_v1 0.16563, 2026-12-02 (`63707ed`).
 - [combo_v2](experiments/combo-v2.md): combo_v1 plus quality-win points, forward-only isotonic calibration, and a women's logistic + XGBoost blend, chosen by nested forward selection. No gain: mean Brier 0.16582 (men 0.18856, women 0.14307), 2026-12-02 (`1652558`).
+- [combo_v4](experiments/combo-v4.md): combo_v1 plus GLM quality, Colley, SRS, overtime scaling, nested time decay, seed averaging, and nested backward elimination, chosen by nested forward selection, with a 6-idea ablation. No gain: mean Brier 0.16631 (men 0.18886, women 0.14377), 2026-12-02 (`38a9049`).
 
 ## Targets and plans
 
