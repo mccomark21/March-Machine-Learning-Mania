@@ -141,3 +141,90 @@ def massey_aggregate(snap: SeasonSnapshot) -> pd.DataFrame:
     last = last.assign(log_rank=np.log(last.OrdinalRank.astype(float)))
     agg = last.groupby("TeamID").log_rank.agg(["mean", "median"])
     return agg.rename(columns={"mean": "massey_mean", "median": "massey_median"})
+
+
+@dataclass(frozen=True)
+class MarginParams:
+    """Settings of the tuned margin rating (`margin_rating_v2`).
+
+    alpha: ridge strength on the team ratings.
+    cap: the largest margin that a game counts with (points, or points per 100 possessions).
+    half_life: weight of a game = 0.5 ** ((cutoff - DayNum) / half_life). None: equal weights.
+    per_poss: use the margin per 100 possessions from the box scores.
+    split: fit offense and defense ratings on points scored, not one rating on margin.
+    """
+
+    alpha: float = 1.0
+    cap: float = 30.0
+    half_life: float | None = None
+    per_poss: bool = False
+    split: bool = False
+
+
+def _possessions(d: pd.DataFrame) -> np.ndarray:
+    """Mean possessions of the two teams: FGA - OR + TO + 0.475 * FTA."""
+    w = d.WFGA - d.WOR + d.WTO + 0.475 * d.WFTA
+    lo = d.LFGA - d.LOR + d.LTO + 0.475 * d.LFTA
+    return ((w + lo) / 2.0).to_numpy(dtype=float)
+
+
+def _ridge(x: np.ndarray, y: np.ndarray, w: np.ndarray, alpha: float, free: int) -> np.ndarray:
+    """Weighted ridge least squares. The last `free` columns get almost no shrinkage."""
+    k = x.shape[1]
+    reg = alpha * np.eye(k)
+    for j in range(k - free, k):
+        reg[j, j] = 1e-6
+    xw = x * w[:, None]
+    return np.linalg.solve(xw.T @ x + reg, xw.T @ y)
+
+
+def margin_rating_v2(snap: SeasonSnapshot, p: MarginParams, name: str) -> pd.DataFrame:
+    """Opponent-adjusted margin rating from the pre-cutoff games of season S, with settings p.
+
+    Without p.split, return one column `name`: the ridge fit of
+    margin = r_winner - r_loser + h * home. With p.split, return `name`_off and `name`_def:
+    the ridge fit of points = c + off_team - def_opponent + h * home over both teams of each
+    game. The ratings have mean 0.
+    """
+    cols = [f"{name}_off", f"{name}_def"] if p.split else [name]
+    g = snap.regular_season_detailed if p.per_poss else snap.regular_season
+    if g is None or g.empty:
+        return pd.DataFrame({c: pd.Series(dtype=float) for c in cols}).rename_axis("TeamID")
+    teams = np.unique(np.concatenate([g.WTeamID.to_numpy(), g.LTeamID.to_numpy()]))
+    idx = {t: i for i, t in enumerate(teams)}
+    n, m = len(g), len(teams)
+    wi = np.array([idx[t] for t in g.WTeamID])
+    li = np.array([idx[t] for t in g.LTeamID])
+    home = np.where(g.WLoc == "H", 1.0, np.where(g.WLoc == "A", -1.0, 0.0))
+    scale = 100.0 / _possessions(g) if p.per_poss else np.ones(n)
+    wt = np.ones(n)
+    if p.half_life is not None:
+        wt = 0.5 ** ((snap.cutoff - g.DayNum.to_numpy(dtype=float)) / p.half_life)
+    rows = np.arange(n)
+    if not p.split:
+        x = np.zeros((n, m + 1))
+        x[rows, wi] = 1.0
+        x[rows, li] = -1.0
+        x[:, m] = home
+        y = np.minimum((g.WScore - g.LScore).to_numpy(dtype=float) * scale, p.cap)
+        beta = _ridge(x, y, wt, p.alpha, free=1)
+        r = beta[:m] - beta[:m].mean()
+        return pd.DataFrame({name: r}, index=pd.Index(teams, name="TeamID"))
+    # Two rows per game: the points of the winner, then the points of the loser.
+    x = np.zeros((2 * n, 2 * m + 2))
+    x[rows, wi] = 1.0
+    x[rows, m + li] = -1.0
+    x[n + rows, li] = 1.0
+    x[n + rows, m + wi] = -1.0
+    x[:, 2 * m] = np.concatenate([home, -home]) / 2.0
+    x[:, 2 * m + 1] = 1.0
+    w_pts = g.WScore.to_numpy(dtype=float) * scale
+    l_pts = g.LScore.to_numpy(dtype=float) * scale
+    # Move both scores toward their mean, so that the margin of the game is at most p.cap.
+    mid = (w_pts + l_pts) / 2.0
+    half = np.minimum(w_pts - l_pts, p.cap) / 2.0
+    pts = np.concatenate([mid + half, mid - half])
+    beta = _ridge(x, pts, np.concatenate([wt, wt]), p.alpha, free=2)
+    off = beta[:m] - beta[:m].mean()
+    dfn = beta[m : 2 * m] - beta[m : 2 * m].mean()
+    return pd.DataFrame({cols[0]: off, cols[1]: dfn}, index=pd.Index(teams, name="TeamID"))
