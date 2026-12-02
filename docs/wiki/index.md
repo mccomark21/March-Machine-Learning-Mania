@@ -22,6 +22,7 @@ Do not write "currently" about code without a date and a commit.
 - [Margin regression plus map](experiments/margin-spline.md): XGBoost on point margin with box-score, adjusted, and Massey features, 2026-12-02. Best mean Brier 0.17138 (men 0.19224, women 0.15051).
 - [Blend and combined margin model](experiments/blend.md): nested forward-only blend weights and the margin model with rating features, 2026-12-02 (`28583b5`). Best mean Brier 0.16727 (men 0.18890, women 0.14564).
 - [combo_v1](experiments/combo-v1.md): per-gender routing. Men: nested blend of a symmetric ratings v2 model and the margin model. Women: `womens_margin_cal`. Mean Brier 0.16563 (men 0.18856, women 0.14269), 2026-12-02 (`f9d01a2`).
+- [winner2026_model](experiments/winner2026-model.md): port of the 2026 winner's model without injury deductions or edge sharpening. Mean Brier 0.17450 (men 0.19771, women 0.15128) vs. combo_v1 0.16563, 2026-12-02 (`63707ed`).
 
 ## Targets and plans
 
