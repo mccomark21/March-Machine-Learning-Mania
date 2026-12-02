@@ -1,0 +1,83 @@
+"""Command line entry point: `uv run mmlm <command> --year <year>`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import zipfile
+from pathlib import Path
+
+import pandas as pd
+
+from mmlm.config import load_config
+from mmlm.data import load_raw
+
+
+def cmd_download(cfg) -> int:
+    # Import here, because the kaggle package reads the API token on import.
+    from kaggle.api.kaggle_api_extended import KaggleApi
+
+    cfg.raw_dir.mkdir(parents=True, exist_ok=True)
+    api = KaggleApi()
+    api.authenticate()
+    try:
+        api.competition_download_files(cfg.kaggle_slug, path=str(cfg.raw_dir), quiet=False)
+    except Exception as exc:
+        if "403" in str(exc):
+            print(
+                "Kaggle refused the download (403). Accept the competition rules at "
+                f"https://www.kaggle.com/competitions/{cfg.kaggle_slug}/rules. Then run again.",
+                file=sys.stderr,
+            )
+            return 2
+        raise
+    for z in cfg.raw_dir.glob("*.zip"):
+        with zipfile.ZipFile(z) as f:
+            f.extractall(cfg.raw_dir)
+    print(f"The data is in {cfg.raw_dir}.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    from mmlm.harness import backtest, log_result, summarize
+    from mmlm.models import MODELS
+    from mmlm.submission import validate, write_submission
+
+    p = argparse.ArgumentParser(prog="mmlm")
+    p.add_argument("command", choices=["download", "backtest", "submit", "validate"])
+    p.add_argument("--year", type=int, default=None, help="Config year. Default: latest.")
+    p.add_argument("--model", default="baseline", choices=sorted(MODELS))
+    p.add_argument("--no-log", action="store_true", help="Do not append to results.csv.")
+    p.add_argument("--file", type=Path, help="Submission file for the validate command.")
+    a = p.parse_args(argv)
+    cfg = load_config(a.year)
+
+    if a.command == "download":
+        return cmd_download(cfg)
+    if a.command == "validate":
+        if a.file is None:
+            p.error("validate needs --file.")
+        sample = pd.read_csv(cfg.raw_dir / cfg.submission["sample_file"])
+        errors = validate(cfg, pd.read_csv(a.file), sample)
+        print("\n".join(errors) or "The submission is valid.")
+        return 1 if errors else 0
+
+    raws = {g: load_raw(cfg, g) for g in cfg.genders}
+    factory = MODELS[a.model]
+    if a.command == "backtest":
+        result = backtest(cfg, raws, factory)
+        for g, d in result["scores"].items():
+            for s, v in d.items():
+                print(f"{g} {s}: {v:.5f}")
+        print(summarize(result))
+        if not a.no_log:
+            log_result(cfg, result)
+        return 0
+    out = Path("submissions") / str(cfg.year) / f"{a.model}.csv"
+    write_submission(cfg, raws, factory, out)
+    print(f"Wrote {out}. This command does not upload to Kaggle.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
