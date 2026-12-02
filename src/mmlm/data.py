@@ -9,7 +9,7 @@ import pandas as pd
 
 from mmlm.config import CompetitionConfig
 
-OPTIONAL_FILES = ("teams", "massey")
+OPTIONAL_FILES = ("teams", "massey", "regular_season_detailed")
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,8 @@ class RawData:
     seeds: pd.DataFrame
     # Massey ordinals. Kaggle publishes them for men only, so this is None for women.
     massey: pd.DataFrame | None = None
+    # Regular-season box scores. None if the config names no file or the file is missing.
+    regular_season_detailed: pd.DataFrame | None = None
 
 
 def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -> RawData:
@@ -35,12 +37,17 @@ def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -
             f"Missing data files in {raw_dir}: {missing}. "
             f"Run `uv run python -m mmlm download --year {cfg.year}`."
         )
+
+    def optional(key: str) -> pd.DataFrame | None:
+        if key in files and (raw_dir / files[key]).exists():
+            return pd.read_csv(raw_dir / files[key])
+        return None
+
     return RawData(
         gender=gender,
         regular_season=pd.read_csv(raw_dir / files["regular_season"]),
         tourney=pd.read_csv(raw_dir / files["tourney"]),
         seeds=pd.read_csv(raw_dir / files["seeds"]),
-        massey=pd.read_csv(raw_dir / files["massey"])
-        if "massey" in files and (raw_dir / files["massey"]).exists()
-        else None,
+        massey=optional("massey"),
+        regular_season_detailed=optional("regular_season_detailed"),
     )

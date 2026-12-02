@@ -39,8 +39,9 @@ RESULTS_FIELDS = [
 ALL_GAMES = "all"
 NO_FIRST_FOUR = "no_first_four"
 GAME_SETS = (ALL_GAMES, NO_FIRST_FOUR)
-# Columns of a season_games frame that are not features.
-NON_FEATURES = ("y", "season", "play_in")
+# Columns of a season_games frame that are not features. "margin" is a label: the score of
+# the lower TeamID minus the score of the higher TeamID.
+NON_FEATURES = ("y", "season", "play_in", "margin")
 
 
 def play_in_mask(seeds: pd.DataFrame, tourney: pd.DataFrame) -> np.ndarray:
@@ -64,7 +65,8 @@ def season_games(
     """Pair features and labels for the tournament games of one season.
 
     The features come from the pre-cutoff snapshot. The labels come from the tournament results.
-    The column `play_in` marks First Four games.
+    The column `play_in` marks First Four games. The column `margin` is the point margin of
+    the lower TeamID. It is a label, like `y`, and never a feature.
     """
     snap = make_snapshot(raw, season, cutoff, ranking_cutoff)
     team_feats = build_team_features(snap, builders)
@@ -73,6 +75,8 @@ def season_games(
     high = np.maximum(t.WTeamID, t.LTeamID).to_numpy()
     x = pair_features(team_feats, low, high)
     x["y"] = (t.WTeamID.to_numpy() == low).astype(int)
+    sign = np.where(x["y"].to_numpy() == 1, 1, -1)
+    x["margin"] = sign * (t.WScore - t.LScore).to_numpy()
     x["season"] = season
     x["play_in"] = play_in_mask(raw.seeds, t)
     return x
@@ -113,6 +117,17 @@ def train_rows(data: pd.DataFrame, score_season: int, mode: str = FORWARD) -> pd
     return train
 
 
+def fit_model(model_factory, train: pd.DataFrame, feat_cols: list[str]):
+    """Fit a new model on the training rows.
+
+    A model with `uses_margin = True` also gets the point-margin label of the training rows.
+    """
+    m = model_factory()
+    if getattr(m, "uses_margin", False):
+        return m.fit(train[feat_cols], train.y.to_numpy(), margin=train.margin.to_numpy())
+    return m.fit(train[feat_cols], train.y.to_numpy())
+
+
 def fit_and_score(
     model_factory, data: pd.DataFrame, score_season: int, mode: str, game_set: str = ALL_GAMES
 ):
@@ -127,7 +142,7 @@ def fit_and_score(
     if test.empty or train.empty:
         return None
     feat_cols = [c for c in data.columns if c not in NON_FEATURES]
-    m = model_factory().fit(train[feat_cols], train.y.to_numpy())
+    m = fit_model(model_factory, train, feat_cols)
     return brier(m.predict(test[feat_cols]), test.y.to_numpy())
 
 
