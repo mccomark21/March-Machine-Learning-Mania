@@ -37,12 +37,14 @@ genders:
     seeds: MNCAATourneySeeds.csv
     teams: MTeams.csv
     massey: MMasseyOrdinals.csv
+    conferences: MTeamConferences.csv
   W:
     regular_season: WRegularSeasonCompactResults.csv
     regular_season_detailed: WRegularSeasonDetailedResults.csv
     tourney: WNCAATourneyCompactResults.csv
     seeds: WNCAATourneySeeds.csv
     teams: WTeams.csv
+    conferences: WTeamConferences.csv
 
 backtest:
   first_season: 2015

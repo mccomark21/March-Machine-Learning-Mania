@@ -9,7 +9,7 @@ import pandas as pd
 
 from mmlm.config import CompetitionConfig
 
-OPTIONAL_FILES = ("teams", "massey", "regular_season_detailed")
+OPTIONAL_FILES = ("teams", "massey", "regular_season_detailed", "conferences")
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,8 @@ class RawData:
     massey: pd.DataFrame | None = None
     # Regular-season box scores. None if the config names no file or the file is missing.
     regular_season_detailed: pd.DataFrame | None = None
+    # Conference of each team per season (TeamConferences). None if the file is missing.
+    conferences: pd.DataFrame | None = None
 
 
 def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -> RawData:
@@ -50,4 +52,5 @@ def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -
         seeds=pd.read_csv(raw_dir / files["seeds"]),
         massey=optional("massey"),
         regular_season_detailed=optional("regular_season_detailed"),
+        conferences=optional("conferences"),
     )

@@ -6,7 +6,9 @@ A SeasonSnapshot for season S holds:
 - the tournament seeds of season S (published on Selection Sunday),
 - complete game data (regular season and tournament) for seasons before S,
 - ranking rows (Massey ordinals) of season S with RankingDayNum < ranking_cutoff, plus
-  complete ranking rows of seasons before S.
+  complete ranking rows of seasons before S,
+- the conference of each team in season S. The conferences are fixed before the season
+  starts, so they hold no game result.
 
 The game cutoff keeps DayNum <= 132 (Selection Sunday). The ranking cutoff is the first
 tournament DayNum (134), so it keeps the final pre-tournament ranks at RankingDayNum 133.
@@ -38,6 +40,7 @@ class SeasonSnapshot:
     ranking_cutoff: int = 0
     _massey: pd.DataFrame | None = None
     _regular_season_detailed: pd.DataFrame | None = None
+    _conferences: pd.DataFrame | None = None
 
     # Each accessor returns a copy, so a builder cannot change the shared frames.
     @property
@@ -67,6 +70,12 @@ class SeasonSnapshot:
         d = self._regular_season_detailed
         return None if d is None else d.copy()
 
+    @property
+    def conferences(self) -> pd.DataFrame | None:
+        """Conference of each team in season S, or None if the data has none."""
+        c = self._conferences
+        return None if c is None else c.copy()
+
     def check(self) -> None:
         """Raise LeakError if any row breaks the no-leak rule."""
         for name in ("_regular_season", "_regular_season_detailed"):
@@ -81,6 +90,9 @@ class SeasonSnapshot:
                 raise LeakError(f"Snapshot {self.season}: {name} has rows from season >= S.")
         if len(self._seeds) and (self._seeds.Season != self.season).any():
             raise LeakError(f"Snapshot {self.season}: seeds from another season.")
+        c = self._conferences
+        if c is not None and len(c) and (c.Season != self.season).any():
+            raise LeakError(f"Snapshot {self.season}: conferences from another season.")
         m = self._massey
         if m is not None and len(m):
             late = (m.Season > self.season) | (
@@ -109,6 +121,10 @@ def make_snapshot(
     if raw.regular_season_detailed is not None:
         d = raw.regular_season_detailed
         detailed = d[(d.Season == season) & (d.DayNum < cutoff)].reset_index(drop=True)
+    conferences = None
+    if raw.conferences is not None:
+        c = raw.conferences
+        conferences = c[c.Season == season].reset_index(drop=True)
     snap = SeasonSnapshot(
         season=season,
         gender=raw.gender,
@@ -120,6 +136,7 @@ def make_snapshot(
         ranking_cutoff=ranking_cutoff,
         _massey=massey,
         _regular_season_detailed=detailed,
+        _conferences=conferences,
     )
     snap.check()
     return snap
