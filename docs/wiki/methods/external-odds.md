@@ -20,3 +20,18 @@ The 2026 rules allow external data that is publicly available and "reasonably ac
 at "minimal cost". Odds are not in the Kaggle data files. A no-leak backtest needs odds that were
 published before Selection Sunday of each season. The research notes do not name a source of
 historical odds.
+
+## 2026-12-02: the 2026 top 10
+
+Recorded on 2026-12-02 from the research note
+[2026 top 10, rank 3](../../research/winners-2026-top10.md#rank-3-kevin-e-r-mille-brier-01160374) (`2bfbb98`).
+
+| Year | Entry | Use | Effect reported |
+| --- | --- | --- | --- |
+| [2026](../winners/2026.md) | 3rd | Round 1: 10% model + 90% market (men), 25% + 75% (women). Market = 60% Vegas no-vig moneyline + 40% ESPN BPI. Later rounds: 15–25% of a Bradley-Terry strength from ESPN BPI and Kalshi championship odds. Odds scraped on 2026-03-15 and 2026-03-19. | He reports that 79% for Michigan in the final likely moved him from about 5th to 3rd. |
+| [2026](../winners/2026.md) | 5th | Cites FanDuel and DraftKings futures for a champion override | See [manual overrides](manual-overrides-and-gambling.md) |
+| [2026](../winners/2026.md) | top 1% (kisameh) | `goto_conversion` | [Not read in full](../../research/winners-2026-top10.md#other-2026-write-ups-found-not-read-in-full) |
+
+The research note treats the 3rd-place blend as an override. The weights were not fit on
+history, and the odds exist for 2026 only. It is adoptable only if we hold the same odds for
+every backtest season ([overrides](../../research/winners-2026-top10.md#manual-overrides-and-gambling-not-adoptable)).

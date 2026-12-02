@@ -26,12 +26,13 @@ Do not write "currently" about code without a date and a commit.
 ## Targets and plans
 
 - [Target 2026](target-2026.md): the 2026 leaderboard numbers, the rules for a fair no-leak comparison, the First Four question, the 2026 late submission scores (2026-12-02), and where the leaderboard CSVs are stored.
-- [Strategy backlog](strategy-backlog.md): experiments to run against the harness, ranked by judgment.
+- [Strategy backlog](strategy-backlog.md): experiments to run against the harness, ranked by judgment. Re-ranked on 2026-12-02 after the 2026 top-10 research.
 
 ## Competition winners
 
 Sources: the research notes [winners 2014â€“2019](../research/winners-2014-2019.md) and
 [winners 2021â€“2026](../research/winners-2021-2026.md), both dated 2026-12-02.
+On 2026-12-02 the note [2026 top 10](../research/winners-2026-top10.md) (`2bfbb98`) added the 2026 top-10 methods.
 
 - [2014](winners/2014.md): Lopez and Matthews, log loss 0.52951, spread and KenPom logistic regressions.
 - [2015](winners/2015.md): Zach Bradshaw. Score and method not confirmed.
@@ -45,7 +46,7 @@ Sources: the research notes [winners 2014â€“2019](../research/winners-2014-
 - [2023](winners/2023.md): RustyB, Brier 0.17371, raddar's code without overrides.
 - [2024](winners/2024.md): Jared Cross, bracket Brier 0.05313, champion override.
 - [2025](winners/2025.md): mohammad odeh, Brier 0.10411, raddar-style XGBoost plus overrides.
-- [2026](winners/2026.md): harry, Brier 0.1097454. Method not found.
+- [2026](winners/2026.md): harry, Brier 0.1097454. Method not found (superseded 2026-12-02). Top-10 methods added 2026-12-02 from [2026 top 10](../research/winners-2026-top10.md): small XGBoost, isotonic calibration, and 2026 overrides.
 
 ## Methods
 
@@ -59,5 +60,7 @@ Sources: the research notes [winners 2014â€“2019](../research/winners-2014-
 - [Season-split validation](methods/season-split-validation.md): validation splits by season.
 - [Women's vs. men's differences](methods/womens-vs-mens.md): predictability, overrides, and data by gender.
 - [Manual overrides and gambling](methods/manual-overrides-and-gambling.md): hand-set probabilities and their record.
+- [Quality-win points](methods/quality-win-points.md): 2026-12-02, the 2026 winner's opponent-quality points summed over wins.
+- [Injury adjustments](methods/injury-adjustments.md): 2026-12-02, the 2026 winner's hand-entered injury deductions. An override, not adoptable.
 - [Two-entry hedging](methods/two-entry-hedging.md): two final entries that differ on purpose.
 - [Rank optimization](methods/rank-optimization.md): entries chosen for rank, not expected loss.

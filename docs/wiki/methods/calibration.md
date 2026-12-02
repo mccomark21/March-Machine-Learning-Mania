@@ -26,3 +26,22 @@ the effect of clipping under Brier.
 
 See also [Margin regression plus spline](margin-regression-plus-spline.md) and
 [External odds](external-odds.md).
+
+## 2026-12-02: the 2026 top 10
+
+Recorded on 2026-12-02 from the research note [2026 top 10](../../research/winners-2026-top10.md#patterns-in-the-top-10) (`2bfbb98`).
+
+| Map | Where | Status |
+| --- | --- | --- |
+| Per-gender isotonic regression on pooled out-of-fold predictions, bounds [0.001, 0.999] | [2026](../winners/2026.md) 1st | [Write-up and notebook](../../research/winners-2026-top10.md#rank-1-harry-harrisonhoran-brier-01097454) |
+| Per-gender isotonic regression on out-of-fold margins, then light tail sharpening chosen on out-of-fold data | [2026](../winners/2026.md) 7th | [Write-up](../../research/winners-2026-top10.md#rank-7-abobus-ga5534-makarbaderko-brier-01183689) |
+| Calibrator from trimmed out-of-fold margin to probability, one per random seed | [2026](../winners/2026.md) 10th | [Write-up](../../research/winners-2026-top10.md#rank-10-cyrus-jamalsaeedi-brier-01192543) |
+| Clipping only: [0.02, 0.98] (2nd, 8th), [0.025, 0.975] (4th), [0.03, 0.97] men and [0.005, 0.995] women (3rd) | [2026](../winners/2026.md) | Write-ups |
+
+- The winner reports CV Brier 0.1620 raw and 0.1590 after isotonic calibration. His
+  leave-one-season-out folds leak under our rule, so the gain may be optimistic.
+- The 3rd-place author reports that isotonic calibration did not help his logistic regression.
+- For this repo, fit any calibrator only on forward-only out-of-fold predictions from seasons
+  before S ([model-only ideas](../../research/winners-2026-top10.md#model-only-ideas-adoptable-each-must-win-the-forward-only-backtest)).
+- The winner's edge sharpening at 0.03 and 0.97 is a fixed rule, not a calibration fit. See
+  [manual overrides and gambling](manual-overrides-and-gambling.md).

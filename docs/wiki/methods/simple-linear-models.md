@@ -20,3 +20,18 @@ neural network that beat boosted trees and random forests in his tests.
 
 Later years (unverified: secondary summary): [2022](../winners/2022.md) men's 3rd used an Excel
 regression. [2023](../winners/2023.md) 2nd used an elastic net.
+
+## 2026-12-02: the 2026 top 10
+
+Recorded on 2026-12-02 from the research note [2026 top 10](../../research/winners-2026-top10.md) (`2bfbb98`).
+
+| Year | Entry | Model | Status |
+| --- | --- | --- | --- |
+| [2026](../winners/2026.md) | 2nd | 0.6 XGBoost + 0.4 logistic regression on 35 standardized difference features | [Write-up](../../research/winners-2026-top10.md#rank-2-brendan-carlin-brier-01149886) |
+| [2026](../winners/2026.md) | 3rd | Separate logistic regressions: men 25 features (C = 100), women 11 features (C = 0.15) | [Write-up](../../research/winners-2026-top10.md#rank-3-kevin-e-r-mille-brier-01160374) |
+
+- Both authors report that logistic regression alone beat XGBoost alone in their CV. The
+  3rd-place author reports 0.124 against 0.157 in season-split CV.
+- The 3rd-place author got his largest CV gain (−0.007 Brier) from backward feature elimination.
+- The 3rd-place score includes a 2026 market-odds override. The 2nd-place validation used
+  random 10-fold CV. Neither CV number compares with our forward-only scores.

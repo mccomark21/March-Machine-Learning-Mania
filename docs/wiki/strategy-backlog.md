@@ -40,6 +40,67 @@ See [ratings v2](experiments/ratings-v2.md), [blend](experiments/blend.md), and
 - **Open question:** `ratings_v2_sym` alone scored the women at 0.14203, against 0.14269
   for `womens_margin_cal`. Test a nested choice between them before the next upload.
 
+## 2026-12-02: re-ranked after the 2026 top-10 research
+
+Source: the research note [2026 top 10](../research/winners-2026-top10.md#what-we-can-adopt-under-our-no-leak-no-override-rule)
+(`2bfbb98`). This entry supersedes the rank order of [Ranked experiments](#ranked-experiments)
+above. That list stays as the record of the first ranking. The new order is the judgment of
+the agent that wrote this entry. It is not a measured result. Every item must win the
+forward-only backtest (2016–2025) before an upload.
+
+### Model-only ideas, re-ranked
+
+1. **Cut features, then test shallow trees.** Run backward feature elimination on the current
+   logistic regression. Then test XGBoost at depth 2 with a low learning rate. Reason: the
+   winner used 3 men's and 4 women's features. The 3rd-place author got his largest CV gain
+   (−0.007 Brier) from feature removal.
+   [Simple linear models](methods/simple-linear-models.md).
+2. **Add quality-win points.** Reason: one of the winner's 3 men's features. First confirm
+   that `MSecondaryTourneyTeams` holds season S before its first tournament game.
+   [Quality-win points](methods/quality-win-points.md).
+3. **Per-gender isotonic calibration on forward-only out-of-fold predictions.** Compare it
+   with the current maps and with clipping. Reason: 1st and 7th used it. The 3rd-place author
+   reports no gain on a logistic regression. [Calibration](methods/calibration.md). This
+   replaces old item 3.
+4. **Keep and extend the logistic regression blend.** Test 0.4 logistic regression + 0.6
+   XGBoost. Reason: logistic regression beat XGBoost in the CV of 2nd and 3rd. Round 2 already
+   found that a nested blend helps the men.
+   [Model blending](methods/model-blending-and-seed-averaging.md).
+5. **Add a GLM team-quality rating (raddar method).** Fit it per season on pre-cutoff games.
+   Reason: 3rd, 7th, 8th, and 10th used it.
+   [Margin regression plus spline](methods/margin-regression-plus-spline.md).
+6. **Tail sharpening chosen by the backtest.** Reason: 7th fit light sharpening on
+   out-of-fold data. This is not the winner's fixed rule. [Calibration](methods/calibration.md).
+7. **Elo with a margin multiplier and 75% carry-over.** Reason: 2nd, 3rd, 4th, and 8th used
+   it. This refines old item 6. [Elo](methods/elo.md).
+8. **Average six random seeds.** Reason: the 10th-place write-up confirms six seeds. No leak
+   risk. [Model blending](methods/model-blending-and-seed-averaging.md).
+9. **Small ideas, each one backtest run.** A 5–10% seed-prior blend (6th). Time-decay weights
+   exp(−0.15 × age) (8th). Colley and Simple Rating System (3rd). Overtime scaling of box
+   scores to 40 minutes (1st, 7th). A clip range chosen by the backtest (2nd, 3rd, 4th, 8th).
+10. **External ratings with a no-leak history.** AP Poll week-6 top-12 (1st). Barttorvik,
+    KenPom, EvanMiya, and women's NET (3rd). Only with pre-tournament snapshots for every
+    backtest season. End-of-season values leak. This keeps old item 9 at the bottom.
+    [Efficiency ratings](methods/efficiency-ratings.md#other-published-ratings).
+
+The old items keep their text above. For the round 1 and round 2 results, see the
+experiment pages in the [index](index.md#experiments).
+
+### Overrides, excluded
+
+The [Kaggle uploads](decisions/kaggle-uploads.md) decision excludes manual overrides. These
+ideas from the 2026 top 10 do not enter the backlog:
+
+- Edge sharpening by a fixed rule (1st). The author calls it negative expected value.
+- Hand-set rating weights (1st). The structure may return only with weights that the
+  backtest chooses.
+- 2026 injury deductions (1st). See [injury adjustments](methods/injury-adjustments.md).
+- A 75–90% blend of 2026 market odds (3rd). See [external odds](methods/external-odds.md).
+- Champion overrides (5th, and kisameh in the top 1%).
+- Choosing among submission variants by score (6th, method unclear).
+
+See [manual overrides and gambling](methods/manual-overrides-and-gambling.md).
+
 ## Outside the harness score
 
 These change the submission, not the model. A model-only backtest cannot measure them. Decide
