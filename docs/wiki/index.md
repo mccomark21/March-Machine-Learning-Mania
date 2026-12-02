@@ -27,6 +27,7 @@ Do not write "currently" about code without a date and a commit.
 - [Style by season](experiments/style-by-season.md): per-season Brier, upset rate, sharpness and reliability of winner2026_model vs. combo_v1 on 2016–2025. The winner model wins 4 of 18 gender-seasons. The AP flag explains the men's wins best. Sharpening combo_v1 does not help. 2026-12-02.
 - [combo_v2](experiments/combo-v2.md): combo_v1 plus quality-win points, forward-only isotonic calibration, and a women's logistic + XGBoost blend, chosen by nested forward selection. No gain: mean Brier 0.16582 (men 0.18856, women 0.14307), 2026-12-02 (`1652558`).
 - [combo_v3](experiments/combo-v3.md): per-gender nested blend of combo_v1 and winner2026_model, in probability or log-odds space. No gain: mean Brier 0.16602 (men 0.18871, women 0.14334), 2026-12-02 (`bcd3064`).
+- [combo_v4](experiments/combo-v4.md): combo_v1 plus GLM quality, Colley, SRS, overtime scaling, nested time decay, seed averaging, and nested backward elimination, chosen by nested forward selection, with a 6-idea ablation. No gain: mean Brier 0.16631 (men 0.18886, women 0.14377), 2026-12-02 (`38a9049`).
 
 ## Targets and plans
 

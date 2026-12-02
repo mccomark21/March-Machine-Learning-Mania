@@ -14,6 +14,14 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import SplineTransformer, StandardScaler
 from xgboost import XGBRegressor
 
+from mmlm.combo_v4 import (
+    NestedSymLogistic,
+    colley_rating,
+    glm_quality,
+    grouped,
+    margin_rating_ot,
+    srs_rating,
+)
 from mmlm.features import (
     FeatureBuilder,
     adjusted_ratings,
@@ -748,8 +756,112 @@ def combo_v3_variant(name: str, spaces: tuple[str, ...]) -> GenderSplitModel:
     )
 
 
+# combo_v4: the untested model-only ideas of the 2026 top 10. See mmlm.combo_v4.
+class _SeedEnsemble:
+    """The mean prediction of several regressors."""
+
+    def __init__(self, regs: list):
+        self.regs = regs
+
+    def predict(self, x: np.ndarray) -> np.ndarray:
+        return np.mean([r.predict(x) for r in self.regs], axis=0)
+
+
+@dataclass
+class SeedAvgMarginModel(MarginModel):
+    """MarginModel whose regressor is the mean of `n_seeds` XGBoost fits with other seeds."""
+
+    n_seeds: int = 5
+
+    def _fit_reg(self, x: np.ndarray, margin: np.ndarray) -> _SeedEnsemble:
+        regs = []
+        for k in range(self.n_seeds):
+            reg = self._regressor().set_params(random_state=self.random_state + k)
+            reg.fit(np.vstack([x, -x]), np.concatenate([margin, -margin]))
+            regs.append(reg)
+        return _SeedEnsemble(regs)
+
+
+V4_IDEAS = ("glm", "colley_srs", "ot", "decay", "seedavg", "bfe")
+DECAY_RATES = (0.0, 0.1, 0.2)
+
+
+def _v4_rating_builders(ideas: set[str]) -> list[FeatureBuilder]:
+    out = [glm_quality] if "glm" in ideas else []
+    if "colley_srs" in ideas:
+        out += [colley_rating, srs_rating]
+    return out
+
+
+def _v4_logistic(name: str, base: list[FeatureBuilder], ideas: set[str]) -> NestedSymLogistic:
+    builders = [*base, *_v4_rating_builders(ideas)]
+    return NestedSymLogistic(
+        name=name,
+        builders=[grouped(b, getattr(b, "__name__", f"g{i}")) for i, b in enumerate(builders)],
+        rates=DECAY_RATES if "decay" in ideas else (0.0,),
+        eliminate="bfe" in ideas,
+    )
+
+
+def _v4_margin(ideas: set[str]) -> MarginModel:
+    mr = margin_rating_ot if "ot" in ideas else margin_rating
+    builders = [*MARGIN_BUILDERS, mr, massey_log_mean, *_v4_rating_builders(ideas)]
+    return SeedAvgMarginModel(
+        name="margin_xgb_v4",
+        builders=builders,
+        calibration="logistic",
+        n_seeds=5 if "seedavg" in ideas else 1,
+    )
+
+
+def combo_v4_variant(name: str, ideas: set[str] = frozenset(V4_IDEAS)) -> GenderSplitModel:
+    """combo_v1 plus a `v4` candidate per gender. ForwardSelect picks per fold.
+
+    Men: combo_v1's blend, or a blend of a NestedSymLogistic (seed, a01_poss margin rating,
+    Massey aggregate, and the new ratings) and the margin model with the new ratings.
+    Women: `womens_margin_cal`, or a NestedSymLogistic on seed, margin rating, and the new
+    ratings. `ideas` lists the ideas that the `v4` candidates use.
+    """
+    ideas = set(ideas)
+    unknown = ideas - set(V4_IDEAS)
+    if unknown:
+        raise ValueError(f"Unknown combo_v4 ideas {sorted(unknown)}. Use some of {V4_IDEAS}.")
+    w_margin = margin_rating_ot if "ot" in ideas else margin_rating
+
+    def men_v4():
+        return BlendModel(
+            name=f"{name}_men_blend",
+            components=(
+                lambda: _v4_logistic(
+                    f"{name}_men_lr",
+                    [seed_number, margin_builder("a01_poss"), massey_aggregate],
+                    ideas,
+                ),
+                lambda: _v4_margin(ideas),
+            ),
+        )
+
+    def women_v4():
+        return _v4_logistic(f"{name}_women_lr", [seed_number, w_margin], ideas)
+
+    men = {"base": blend_sym_margin_ratings, "v4": men_v4}
+    women = {"base": womens_margin_cal, "v4": women_v4}
+    cals = (CAL_NONE,)
+    return GenderSplitModel(
+        name=name,
+        by_gender={
+            "M": lambda: ForwardSelect(name=f"{name}_M", candidates=men, calibrations=cals),
+            "W": lambda: ForwardSelect(name=f"{name}_W", candidates=women, calibrations=cals),
+        },
+    )
+
+
 def combo_v3() -> GenderSplitModel:
     return combo_v3_variant("combo_v3", (SPACE_PROB, SPACE_LOGIT))
+
+
+def combo_v4() -> GenderSplitModel:
+    return combo_v4_variant("combo_v4")
 
 
 MODELS = {
@@ -785,4 +897,9 @@ MODELS = {
     "combo_v3": combo_v3,
     "combo_v3_prob": lambda: combo_v3_variant("combo_v3_prob", (SPACE_PROB,)),
     "combo_v3_logit": lambda: combo_v3_variant("combo_v3_logit", (SPACE_LOGIT,)),
+    "combo_v4": combo_v4,
+    **{
+        f"combo_v4_no_{k}": partial(combo_v4_variant, f"combo_v4_no_{k}", frozenset(V4_IDEAS) - {k})
+        for k in V4_IDEAS
+    },
 }

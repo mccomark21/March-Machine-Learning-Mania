@@ -95,19 +95,24 @@ class CalibratedLogistic:
             StandardScaler(with_mean=False), LogisticRegression(C=c, fit_intercept=False)
         )
 
-    def _oof_logits(self, x: np.ndarray, y: np.ndarray, c: float) -> np.ndarray:
+    def _oof_logits(self, x: np.ndarray, y: np.ndarray, c: float, w: np.ndarray) -> np.ndarray:
         oof = np.zeros(len(x))
         folds = KFold(min(self.n_folds, len(x)), shuffle=True, random_state=self.random_state)
         for tr, te in folds.split(x):
-            oof[te] = self._logit_model(c).fit(x[tr], y[tr]).decision_function(x[te])
+            m = self._logit_model(c).fit(x[tr], y[tr], logisticregression__sample_weight=w[tr])
+            oof[te] = m.decision_function(x[te])
         return oof
 
-    def fit(self, x: pd.DataFrame, y: np.ndarray) -> CalibratedLogistic:
+    def fit(
+        self, x: pd.DataFrame, y: np.ndarray, sample_weight: np.ndarray | None = None
+    ) -> CalibratedLogistic:
+        """Fit as described in the class docstring. `sample_weight` weights every step."""
         xa, y = x.fillna(0.0).to_numpy(dtype=float), np.asarray(y)
+        w = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight, dtype=float)
         best = None
         for c in self.c_grid:
-            oof = self._oof_logits(xa, y, c)
-            score = float(np.mean((1.0 / (1.0 + np.exp(-oof)) - y) ** 2))
+            oof = self._oof_logits(xa, y, c, w)
+            score = float(np.average((1.0 / (1.0 + np.exp(-oof)) - y) ** 2, weights=w))
             if best is None or score < best[0]:
                 best = (score, c, oof)
         _, self.C, oof = best
@@ -115,9 +120,10 @@ class CalibratedLogistic:
             # Both team orders, so that the fit has no reason for an intercept.
             z = np.concatenate([oof, -oof]).reshape(-1, 1)
             t = np.concatenate([y, 1 - y])
-            cal = LogisticRegression(C=1e6, fit_intercept=False).fit(z, t)
+            ww = np.concatenate([w, w])
+            cal = LogisticRegression(C=1e6, fit_intercept=False).fit(z, t, sample_weight=ww)
             self.slope = float(cal.coef_[0, 0])
-        self._pipe = self._logit_model(self.C).fit(xa, y)
+        self._pipe = self._logit_model(self.C).fit(xa, y, logisticregression__sample_weight=w)
         return self
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
