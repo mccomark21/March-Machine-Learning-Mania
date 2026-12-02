@@ -53,7 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     from mmlm.submission import validate, write_submission
 
     p = argparse.ArgumentParser(prog="mmlm")
-    p.add_argument("command", choices=["download", "backtest", "submit", "validate", "upload"])
+    p.add_argument(
+        "command", choices=["download", "backtest", "submit", "validate", "upload", "style"]
+    )
     p.add_argument("--year", type=int, default=None, help="Config year. Default: latest.")
     p.add_argument("--model", default="baseline", choices=sorted(MODELS))
     p.add_argument("--no-log", action="store_true", help="Do not append to results.csv.")
@@ -72,6 +74,12 @@ def main(argv: list[str] | None = None) -> int:
         "--exclude-first-four",
         action="store_true",
         help="Backtest only. Leave First Four (play-in) games out of the score.",
+    )
+    p.add_argument(
+        "--other",
+        default="winner2026_model",
+        choices=sorted(MODELS),
+        help="Style only. The second model to compare with --model, season by season.",
     )
     p.add_argument("--file", type=Path, help="Submission file for validate and upload.")
     p.add_argument("--message", default=None, help="Upload only. The Kaggle submission message.")
@@ -106,6 +114,13 @@ def main(argv: list[str] | None = None) -> int:
 
     raws = {g: load_raw(cfg, g) for g in cfg.genders}
     factory = MODELS[a.model]
+    if a.command == "style":
+        from mmlm.analysis.style import oof_predictions, season_table
+
+        preds = {m: oof_predictions(cfg, raws, MODELS[m]) for m in (a.model, a.other)}
+        with pd.option_context("display.width", 200, "display.max_columns", 20):
+            print(season_table(preds).round(4).to_string(index=False))
+        return 0
     if a.command == "backtest":
         if a.leave_one_season_out and a.holdout_season is not None:
             p.error("Use --holdout-season or --leave-one-season-out, not both.")

@@ -96,8 +96,12 @@ def _ap_top12(snap: SeasonSnapshot) -> pd.Series:
     return (ap.set_index("TeamID").OrdinalRank <= 12).astype(float)
 
 
-def winner_features(snap: SeasonSnapshot) -> pd.DataFrame:
-    """The winner's team features for season S. See the module docstring."""
+def winner_features(snap: SeasonSnapshot, drop: tuple[str, ...] = ()) -> pd.DataFrame:
+    """The winner's team features for season S. See the module docstring.
+
+    `drop` names multipliers to leave out of `harry` for an ablation: "opp_pts",
+    "power_conf", or "top12". A dropped multiplier is 1 for every team.
+    """
     cols = ["opp_qlty_pts_won", "harry"] + (["avg_blk"] if snap.gender == "W" else [])
     d = snap.regular_season_detailed
     if d is None or d.empty:
@@ -107,14 +111,15 @@ def winner_features(snap: SeasonSnapshot) -> pd.DataFrame:
     by = g.groupby("TeamID")
     out = by[["net", "blk", "opp_pts"]].agg(lambda x: trim_mean(x, TRIM))
     out["opp_qlty_pts_won"] = by.opp_pts.sum()
-    scale = SCALES[snap.gender]
+    scale = {k: v for k, v in SCALES[snap.gender].items() if k not in drop}
     conf = snap.conferences
     power = pd.Series(0.0, index=out.index)
     if conf is not None and len(conf):
         is_power = conf.set_index("TeamID").ConfAbbrev.isin(POWER_CONFS).astype(float)
         power = is_power.reindex(out.index).fillna(0.0)
-    p_lo, p_hi = scale["power_conf"]
-    factor = (1 + _minmax(out.opp_pts, *scale["opp_pts"])) * (p_lo + power * (p_hi - p_lo))
+    p_lo, p_hi = scale.get("power_conf", (1.0, 1.0))
+    o_lo, o_hi = scale.get("opp_pts", (0.0, 0.0))
+    factor = (1 + _minmax(out.opp_pts, o_lo, o_hi)) * (p_lo + power * (p_hi - p_lo))
     if "top12" in scale:
         t_lo, t_hi = scale["top12"]
         top12 = _ap_top12(snap).reindex(out.index).fillna(0.0)
@@ -186,13 +191,20 @@ class WinnerXGB:
         return self._iso.predict(self.predict_raw(x))
 
 
-def winner2026_model() -> GenderSplitModel:
-    """Men: seed, quality points, harry rating. Women: the same plus blocks."""
-    name = "winner2026_model"
+def winner2026_model(drop: tuple[str, ...] = ()) -> GenderSplitModel:
+    """Men: seed, quality points, harry rating. Women: the same plus blocks.
+
+    `drop` leaves multipliers out of `harry` (see `winner_features`). It is for ablations.
+    """
+    name = "winner2026_model" + "".join(f"_no_{d}" for d in drop)
+
+    def features(snap: SeasonSnapshot) -> pd.DataFrame:
+        return winner_features(snap, drop)
+
+    builders = [seed_number, winner_features if not drop else features]
     return GenderSplitModel(
         name=name,
         by_gender={
-            g: (lambda g=g: WinnerXGB(name=name, builders=[seed_number, winner_features], gender=g))
-            for g in ("M", "W")
+            g: (lambda g=g: WinnerXGB(name=name, builders=builders, gender=g)) for g in ("M", "W")
         },
     )
