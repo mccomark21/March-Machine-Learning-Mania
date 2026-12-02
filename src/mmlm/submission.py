@@ -11,7 +11,7 @@ import pandas as pd
 from mmlm.config import CompetitionConfig
 from mmlm.data import RawData
 from mmlm.features import build_team_features, pair_features
-from mmlm.harness import season_games
+from mmlm.harness import check_train_seasons, season_games
 from mmlm.snapshot import make_snapshot
 
 # Kaggle TeamIDs: men's IDs start with 1, women's IDs start with 3.
@@ -71,6 +71,7 @@ def write_submission(
             [season_games(raw, s, cutoff, builders) for s in cfg.backtest_seasons()],
             ignore_index=True,
         )
+        check_train_seasons(train.season, cfg.year)
         cols = [c for c in train.columns if c not in ("y", "season")]
         model = model_factory().fit(train[cols], train.y.to_numpy())
         team_feats = build_team_features(make_snapshot(raw, cfg.year, cutoff), builders)

@@ -1,1 +1,1 @@
-timestamp,git_commit,config_year,model,mean_brier,mean_brier_M,mean_brier_W,per_season_brier
+timestamp,git_commit,config_year,model,backtest_mode,mean_brier,mean_brier_M,mean_brier_W,per_season_brier
