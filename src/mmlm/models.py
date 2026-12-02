@@ -445,6 +445,40 @@ def blend_ratings_margin_ratings() -> BlendModel:
     )
 
 
+# combo_v1: one model per gender. Men: a blend of the symmetric ratings v2 model and the
+# margin model with rating features. Women: the `womens_margin_cal` model.
+def ratings_v2_sym() -> CalibratedLogistic:
+    """Seed, the `a01_poss` margin rating, and the Massey aggregate, made symmetric.
+
+    The features are pair differences. The fit has no intercept and no centering, so
+    p(B beats A) = 1 - p(A beats B). C and the logit slope come from the training rows only.
+    """
+    return CalibratedLogistic(
+        name="ratings_v2_sym_a01_poss",
+        builders=[seed_number, margin_builder("a01_poss"), massey_aggregate],
+    )
+
+
+def blend_sym_margin_ratings() -> BlendModel:
+    return BlendModel(
+        name="blend_ratings_v2_sym_margin_xgb_ratings_logistic",
+        components=(ratings_v2_sym, margin_ratings_logistic),
+    )
+
+
+def combo_v1() -> GenderSplitModel:
+    """Men: `blend_sym_margin_ratings`. Women: CalibratedLogistic on seed and margin rating."""
+    return GenderSplitModel(
+        name="combo_v1",
+        by_gender={
+            "M": blend_sym_margin_ratings,
+            "W": lambda: CalibratedLogistic(
+                name="womens_margin_cal", builders=[seed_number, margin_rating]
+            ),
+        },
+    )
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -467,4 +501,7 @@ MODELS = {
     "margin_ratings_logistic": margin_ratings_logistic,
     "blend_ratings_margin": blend_ratings_margin,
     "blend_ratings_margin_ratings": blend_ratings_margin_ratings,
+    "ratings_v2_sym": ratings_v2_sym,
+    "blend_sym_margin_ratings": blend_sym_margin_ratings,
+    "combo_v1": combo_v1,
 }
