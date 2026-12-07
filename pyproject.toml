@@ -19,6 +19,9 @@ mmlm = "mmlm.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
+market = [
+    "pyarrow>=26.0.1",
+]
 
 [build-system]
 requires = ["hatchling"]

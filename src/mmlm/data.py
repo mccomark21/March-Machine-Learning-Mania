@@ -68,7 +68,7 @@ def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -
         except ImportError:
             warnings.warn(
                 "The spreads were not loaded, because pyarrow is not installed. Only the "
-                "market models need them. Run `uv run --with pyarrow python -m mmlm ...`.",
+                "market models need them. Run `uv run --group market python -m mmlm ...`.",
                 stacklevel=2,
             )
     if espn is not None:

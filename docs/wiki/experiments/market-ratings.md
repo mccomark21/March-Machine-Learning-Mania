@@ -94,10 +94,10 @@ The choice column comes from a match of the per-season differences, not from a l
 
 ## How to run
 
-The repo has no Parquet reader in its lock file, because this work had no network access.
+The `market` dependency group adds pyarrow, the Parquet reader. Only the market models need it.
 
 ```
-uv run --with pyarrow python -m mmlm backtest --year 2026 --model market_v1 \
+uv run --group market python -m mmlm backtest --year 2026 --model market_v1 \
   --compare combo_v1 --gender M --last-season 2023
 ```
 
