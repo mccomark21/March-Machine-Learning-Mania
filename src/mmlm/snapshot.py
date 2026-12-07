@@ -9,6 +9,7 @@ A SeasonSnapshot for season S holds:
   complete ranking rows of seasons before S,
 - the conference of each team in season S. The conferences are fixed before the season
   starts, so they hold no game result.
+- point spreads of season S with DayNum < cutoff (men only, if the data has them).
 
 The game cutoff keeps DayNum <= 132 (Selection Sunday). The ranking cutoff is the first
 tournament DayNum (134), so it keeps the final pre-tournament ranks at RankingDayNum 133.
@@ -41,6 +42,7 @@ class SeasonSnapshot:
     _massey: pd.DataFrame | None = None
     _regular_season_detailed: pd.DataFrame | None = None
     _conferences: pd.DataFrame | None = None
+    _spreads: pd.DataFrame | None = None
 
     # Each accessor returns a copy, so a builder cannot change the shared frames.
     @property
@@ -76,9 +78,14 @@ class SeasonSnapshot:
         c = self._conferences
         return None if c is None else c.copy()
 
+    @property
+    def spreads(self) -> pd.DataFrame | None:
+        """Spreads of the pre-cutoff games of season S, or None if the data has none."""
+        return None if self._spreads is None else self._spreads.copy()
+
     def check(self) -> None:
         """Raise LeakError if any row breaks the no-leak rule."""
-        for name in ("_regular_season", "_regular_season_detailed"):
+        for name in ("_regular_season", "_regular_season_detailed", "_spreads"):
             rs = getattr(self, name)
             if rs is None or not len(rs):
                 continue
@@ -125,6 +132,10 @@ def make_snapshot(
     if raw.conferences is not None:
         c = raw.conferences
         conferences = c[c.Season == season].reset_index(drop=True)
+    spreads = None
+    if raw.spreads is not None:
+        p = raw.spreads
+        spreads = p[(p.Season == season) & (p.DayNum < cutoff)].reset_index(drop=True)
     snap = SeasonSnapshot(
         season=season,
         gender=raw.gender,
@@ -137,6 +148,7 @@ def make_snapshot(
         _massey=massey,
         _regular_season_detailed=detailed,
         _conferences=conferences,
+        _spreads=spreads,
     )
     snap.check()
     return snap
