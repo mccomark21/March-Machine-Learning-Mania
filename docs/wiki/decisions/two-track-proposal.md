@@ -1,4 +1,4 @@
-# Proposal: a benchmark track and a 2027 competition track (open)
+# A benchmark track and a 2027 competition track
 
 ## 2026-12-02: proposed, not decided
 
@@ -22,3 +22,32 @@ said on 2026-12-02 that the 2027 field will be stronger and will use AI agents. 
 use only Kaggle data may then converge.
 
 **Decide before:** the 2027 submission deadline, March 2027.
+
+## 2026-12-06: approved
+
+On 2026-12-06 the user said "approve the two tracks". This supersedes "proposed, not decided"
+above. The chief of staff had just asked the user two questions: whether to use the ESPN
+spreads in a private backtest, and whether to start the variance simulation. The chief of
+staff reads the approval as a yes to both.
+
+Scope, as the chief of staff reads it:
+
+1. The men's market-rating test uses the ESPN spreads for a private backtest only. Do not
+   redistribute the data. Review the rights again before any 2027 entry.
+2. The test stops if the market ratings do not beat [combo_v1](../experiments/combo-v1.md)
+   under nested selection.
+3. The variance simulation produces analysis only.
+4. Every 2027 upload still needs the user's approval. See [Kaggle uploads](kaggle-uploads.md).
+
+Sources: [historical game lines](../../research/historical-game-lines.md) and
+[dated ratings and futures](../../research/dated-ratings-and-futures.md), both 2026-12-06.
+
+### Rules for research agents
+
+On 2026-12-06 two research agents sent requests to sites before they read the site rules.
+One faulty script also flooded archive.org until it returned 429. After that, the chief of
+staff set these rules:
+
+1. Read `robots.txt` and the terms of a site before any other request to it.
+2. Set a request limit and a delay in every script that calls a site.
+3. Stop at the first 403 or 429.
