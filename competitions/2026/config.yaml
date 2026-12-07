@@ -29,6 +29,8 @@ submission:
   pred_column: Pred
   sample_file: SampleSubmissionStage2.csv
 
+# player_box is optional external data, relative to the raw data folder. `mmlm.player_box`
+# builds it. Git ignores it.
 genders:
   M:
     regular_season: MRegularSeasonCompactResults.csv
@@ -38,6 +40,7 @@ genders:
     teams: MTeams.csv
     massey: MMasseyOrdinals.csv
     conferences: MTeamConferences.csv
+    player_box: ../../external/player_box/M.csv.gz
   W:
     regular_season: WRegularSeasonCompactResults.csv
     regular_season_detailed: WRegularSeasonDetailedResults.csv
@@ -45,6 +48,7 @@ genders:
     seeds: WNCAATourneySeeds.csv
     teams: WTeams.csv
     conferences: WTeamConferences.csv
+    player_box: ../../external/player_box/W.csv.gz
 
 backtest:
   first_season: 2015

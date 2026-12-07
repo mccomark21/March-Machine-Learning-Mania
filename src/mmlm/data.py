@@ -9,7 +9,7 @@ import pandas as pd
 
 from mmlm.config import CompetitionConfig
 
-OPTIONAL_FILES = ("teams", "massey", "regular_season_detailed", "conferences")
+OPTIONAL_FILES = ("teams", "massey", "regular_season_detailed", "conferences", "player_box")
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,9 @@ class RawData:
     regular_season_detailed: pd.DataFrame | None = None
     # Conference of each team per season (TeamConferences). None if the file is missing.
     conferences: pd.DataFrame | None = None
+    # Player minutes and production per regular-season game, from mmlm.player_box. External
+    # data with the Kaggle DayNum. None if the file is missing.
+    player_box: pd.DataFrame | None = None
 
 
 def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -> RawData:
@@ -53,4 +56,5 @@ def load_raw(cfg: CompetitionConfig, gender: str, raw_dir: Path | None = None) -
         massey=optional("massey"),
         regular_season_detailed=optional("regular_season_detailed"),
         conferences=optional("conferences"),
+        player_box=optional("player_box"),
     )

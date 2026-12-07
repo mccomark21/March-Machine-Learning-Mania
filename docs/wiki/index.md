@@ -17,6 +17,7 @@ Do not write "currently" about code without a date and a commit.
 ## Experiments
 
 - [Baseline](experiments/baseline.md): the seed, Elo, and margin logistic regression model and its backtest status.
+- [Player availability](experiments/player-availability.md): combo_v1 plus the share of a team's usual production that is missing before Selection Sunday, from player box scores. No measured gain: men 0.18897 vs. 0.18856, women (2017 to 2025) 0.14035 vs. 0.13896. The feature does predict late regular-season margins. 2026-12-06 (`60d677b`).
 - [Rating features](experiments/ratings.md): carryover Elo, ridge margin rating, and Massey aggregate with seed in a logistic regression. Mean Brier 0.16778 vs. baseline 0.17459 (2026-12-02, `cf3d7db`), with ablation.
 - [Women's-specific models](experiments/womens.md): a symmetric logistic regression with tuned C and slope for the women, `ratings_lr_full` for the men. Women 0.14269 vs. 0.14542, mean 0.16642 (2026-12-02, `6ad1348`).
 - [Ratings v2](experiments/ratings-v2.md): tuned margin rating without Elo (ridge strength, cap, recency, per-possession, offense/defense, nested selection). Best mean Brier 0.16647 (men 0.18960, women 0.14334), `ratings_v2_a01_poss` (2026-12-02, `42a33c7`).
