@@ -55,7 +55,7 @@ The choice column comes from a match of the per-season differences, not from a l
   mean. Without it, the mean difference of `market_v1` is -0.0004. That is a post-hoc view.
 - The interval includes 0. The test finds no gain. It does not prove that the ratings hurt.
 - The interval holds the fitted models fixed. It leaves out the variation between seasons.
-- Each fixed variant beats `combo_v1` in 4 or 5 of 7 seasons, but none has a better mean.
+- Each fixed variant beats `combo_v1` in 4 of 7 seasons, but none has a better mean.
 - This test covers ratings from regular-season lines. It does not test the lines of the
   tournament games themselves.
 
@@ -68,7 +68,7 @@ The choice column comes from a match of the per-season differences, not from a l
   `tests/test_market.py` proves that no post-cutoff row and no tournament row gets through.
 - The filters read no result. They drop rows without a real line, spreads of exactly 0, and
   lines more than 12 points from a first fit of the season's lines.
-- The 12-point filter drops 0 to 45 lines per season. Of the 164 such lines in 2015 to 2023,
+- The 12-point filter drops 1 to 45 lines per season. Of the 164 such lines in 2015 to 2023,
   142 fit much better with the sign reversed. Smaller sign errors stay in the data.
 - Training seasons are 2015 to 2022 without 2020. All have spreads: 3,496 to 5,157
   pre-cutoff lines each. No season enters as zeros. A season with fewer than 500 lines
