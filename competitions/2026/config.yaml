@@ -50,3 +50,11 @@ backtest:
   first_season: 2015
   last_season: 2025
   skip_seasons: [2020]
+
+# Past leaderboards with the Brier score on played games, men and women in one file.
+# `mmlm rank` fits its simulated field to them. 2024 used a bracket metric. Earlier years
+# used log loss. The files are in data/leaderboards/<slug>/.
+brier_leaderboards:
+  2023: march-machine-learning-mania-2023
+  2025: march-machine-learning-mania-2025
+  2026: march-machine-learning-mania-2026

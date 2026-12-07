@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,8 @@ class CompetitionConfig:
     # late_submission_allowed is true. Only a human decision adds these keys to a config.
     upload_allowlist: tuple[str, ...] = ()
     late_submission_allowed: bool = False
+    # Season -> Kaggle slug of each past leaderboard scored by Brier on played games.
+    brier_leaderboards: dict[int, str] = field(default_factory=dict)
 
     @property
     def raw_dir(self) -> Path:
@@ -61,4 +63,5 @@ def load_config(year: int | None = None, path: Path | None = None) -> Competitio
         backtest=data["backtest"],
         upload_allowlist=tuple(data.get("upload_allowlist") or ()),
         late_submission_allowed=data.get("late_submission_allowed") is True,
+        brier_leaderboards=data.get("brier_leaderboards") or {},
     )
