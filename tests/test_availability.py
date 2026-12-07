@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from mmlm.analysis.availability import absence_effect, late_games, paired_bootstrap
 from mmlm.availability import missing_share
 from mmlm.harness import season_games
 from mmlm.player_box import match_season, team_games
@@ -112,3 +113,24 @@ def test_match_season_drops_tournament_and_incomplete_boxes(cfg):
     assert out.DayNum.max() == 8 and set(out.TeamID) == {1, 2}
     assert set(out[out.DayNum == 8].TeamID) == {2}
     assert (out.Eff == 4.0).all()
+
+
+def test_paired_bootstrap_and_late_game_effect(cfg, raws):
+    mean, lo, hi = paired_bootstrap(np.array([-0.1, 0.1] * 50), n=500)
+    assert mean == pytest.approx(0.0) and lo < 0 < hi
+    rng = np.random.default_rng(0)
+    d = pd.DataFrame(rng.normal(size=(200, 3)), columns=["margin_rating", "home", "eff3"])
+    d["margin"] = d.margin_rating + 3 * d.home - 8 * d.eff3
+    n, slope, lo, hi = absence_effect(d, "eff3", n=20)
+    assert n == 200 and slope == pytest.approx(-0.8)
+
+
+def test_late_games_use_only_earlier_days(cfg, raws):
+    raw = with_box(raws["M"])
+    season, day = cfg.backtest_seasons()[0], 120
+    rs = raw.regular_season
+    flipped = rs.assign(WScore=rs.WScore.where(rs.DayNum < day, rs.WScore + 30))
+    a = late_games(raw, [season], day, day + 1)
+    b = late_games(dataclasses.replace(raw, regular_season=flipped), [season], day, day + 1)
+    assert len(a) == 1 and (a.margin != b.margin).all()
+    pd.testing.assert_frame_equal(a.drop(columns="margin"), b.drop(columns="margin"))
