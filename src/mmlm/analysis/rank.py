@@ -55,24 +55,26 @@ class Truth:
     tau: SD of the error in each team's strength, in log-odds.
     other: the weight of the non-entry model in the truth is uniform on [0, other].
     slope: how sharp the truth is, compared with the models. 1 = the models are calibrated.
-    slope_sd: SD of log(slope) between tournaments.
+    slope_sd: SD of log(slope) between tournaments. At 0.1 the real scores of the entry
+    vary more between seasons than the simulated ones. At 0.3 the two spreads are closer.
     """
 
     tau: float = 0.35
     other: float = 1.0
     slope: float = 1.0
-    slope_sd: float = 0.1
+    slope_sd: float = 0.3
 
 
 @dataclass(frozen=True)
 class Field:
-    """Assumptions about the other entries. `fit_field` sets the defaults.
+    """Assumptions about the other entries. `fit_field` fits all values but `crowd`.
 
     serious: share of entries built on a rating model. The rest are casual.
     skill: a serious entry knows a share of the hidden truth, uniform on [0, skill].
     noise, casual_noise: SD of the private error in each team's strength, in log-odds.
     slope_sd: SD of the log sharpness of an entry.
     gamblers: share of entries that force a champion in the men's, women's, or both brackets.
+    crowd: a gambler picks a team in proportion to (title chance) ^ crowd.
     """
 
     serious: float = 0.5
@@ -81,6 +83,7 @@ class Field:
     casual_noise: float = 0.8
     slope_sd: float = 0.2
     gamblers: float = 0.1
+    crowd: float = 1.0
 
 
 def strategies() -> list[tuple[str, str, float, str]]:
@@ -211,10 +214,10 @@ def field_scores(brackets, truths, games, titles, f: Field, n: int, rng):
             * sd.astype(np.float32)[:, None]
         )
         x = (1 - k) * own + k * truths[g][win, lose].astype(np.float32) + v[:, win] - v[:, lose]
-        miss = 1 / (1 + np.exp(sharp * x))  # 1 - p(winner)
+        miss = 1 / (1 + np.exp(np.clip(sharp * x, -30, 30)))  # 1 - p(winner)
         idx = np.flatnonzero(gambler & ((which == gi) | (which == 2)))
-        # A gambler picks a team in proportion to its title chance under the model mean.
-        pick = rng.choice(len(titles[g]), size=len(idx), p=titles[g])[:, None]
+        popular = titles[g] ** f.crowd
+        pick = rng.choice(len(popular), size=len(idx), p=popular / popular.sum())[:, None]
         m = miss[idx]
         m[pick == win[None]] = 0.0
         m[pick == lose[None]] = 1.0
@@ -269,11 +272,11 @@ def target_ranks(n: int) -> np.ndarray:
 TARGET_LABELS = ("1st", "5th", "10th", "top 1%", "top 10%", "top 25%", "median", "75%")
 
 
-def load_leaderboards(seasons, root: Path = REPO_ROOT / "data" / "leaderboards") -> dict:
+def load_leaderboards(slugs: dict, root: Path = REPO_ROOT / "data" / "leaderboards") -> dict:
     """Read only the Score column. The result holds no team name and no user name."""
     out = {}
-    for s in seasons:
-        for f in sorted((root / f"march-machine-learning-mania-{s}").glob("*.csv")):
+    for s, slug in slugs.items():
+        for f in sorted((root / slug).glob("*.csv")):
             out[s] = np.sort(pd.read_csv(f, usecols=["Score"]).Score.dropna().to_numpy())
     return out
 
@@ -397,13 +400,15 @@ def field_loss(sims: dict[int, np.ndarray], real: dict[int, np.ndarray]) -> floa
     return loss
 
 
-def fit_field(brackets, boards, real, truth: Truth, pool, n_points=240, n_sims=60, seed=0):
+def fit_field(
+    brackets, boards, real, truth: Truth, pool, n_points=360, n_sims=80, seed=0, max_skill=1.0
+):
     """Random search for the Field with the lowest `field_loss`. Return a sorted frame."""
     rng = np.random.default_rng(seed)
     fields = [
         Field(
             serious=rng.uniform(0.1, 0.95),
-            skill=rng.uniform(0, 1),
+            skill=rng.uniform(0, max_skill),
             noise=rng.uniform(0.02, 0.6),
             casual_noise=rng.uniform(0.2, 1.5),
             slope_sd=rng.uniform(0.02, 0.6),
@@ -463,20 +468,21 @@ def split_choice(rank: np.ndarray, k: int) -> tuple[int, np.ndarray]:
     return int((rank[~odd] <= k).mean(0).argmax()), odd
 
 
-def scenarios(t: Truth, f: Field) -> dict[str, tuple[Truth, Field]]:
-    """The default and one change at a time."""
+def scenarios(t: Truth, f: Field, no_skill: Field) -> dict[str, tuple[Truth, Field]]:
+    """One change at a time from the default. `no_skill` is a second fit with skill = 0."""
     return {
-        "default": (t, f),
         "truth: tau 0": (replace(t, tau=0.0), f),
         "truth: tau 0.6": (replace(t, tau=0.6), f),
         "truth: entry model only": (replace(t, other=0.0), f),
+        "truth: entry model only, tau 0, slope_sd 0": (Truth(0.0, 0.0, 1.0, 0.0), f),
         "truth: slope 0.9": (replace(t, slope=0.9), f),
         "truth: slope 1.1": (replace(t, slope=1.1), f),
+        "truth: slope_sd 0.1": (replace(t, slope_sd=0.1), f),
         "field: no gamblers": (t, replace(f, gamblers=0.0)),
         "field: gamblers x2": (t, replace(f, gamblers=min(1.0, 2 * f.gamblers))),
-        "field: skill 0": (t, replace(f, skill=0.0)),
-        "field: skill +0.25": (t, replace(f, skill=min(1.0, f.skill + 0.25))),
-        "field: all serious": (t, replace(f, serious=1.0)),
+        "field: gamblers crowd on favourites": (t, replace(f, crowd=2.0)),
+        "field: skill halved": (t, replace(f, skill=f.skill / 2)),
+        "field: skill 0, refit": (t, no_skill),
     }
 
 
@@ -495,3 +501,79 @@ def run_scenario(brackets, truth, field, n_sims, seed, pool, chunk=250):
 
 def make_pool() -> ProcessPoolExecutor:
     return ProcessPoolExecutor(max(1, (os.cpu_count() or 2) - 2))
+
+
+# The columns of the printed tables.
+SHOW = ["strategy"] + [
+    c for k in ("top1", "top5", "top10", "top10pct") for c in (k, f"{k}_se", f"d_{k}", f"d_{k}_se")
+]
+
+
+def run(cfg: CompetitionConfig, raws: dict[str, RawData], n_sims: int) -> None:
+    """Fit the field, simulate the default and the scenarios, and print every table."""
+    from mmlm.upload import SCORES_CSV
+
+    # The last 6 brackets: each fold then has at least 5 training seasons.
+    seasons = [*cfg.backtest_seasons(), cfg.year][-6:]
+    boards = load_leaderboards(cfg.brier_leaderboards)
+    truth = Truth()
+    with make_pool() as pool:
+        brackets = load_brackets(cfg, raws, seasons, pool)
+        entry = real_entry_scores(brackets, raws, seasons)
+        kaggle = pd.read_csv(SCORES_CSV)
+        kaggle = kaggle[(kaggle.competition == cfg.kaggle_slug) & (kaggle.model == ENTRY)]
+        if len(kaggle):
+            entry[cfg.year] = float(kaggle.private_score.iloc[0])
+        boards = {s: b for s, b in boards.items() if s in entry}
+        real = real_stats(boards, entry)
+        fields = {}
+        for label, max_skill in (("default", 1.0), ("no skill", 0.0)):
+            fit = fit_field(brackets, boards, real, truth, pool, max_skill=max_skill)
+            # The mean of the 10 best points is less noisy than the best point.
+            fields[label] = f = Field(**fit.drop(columns=["loss", "crowd"]).head(10).mean())
+            print(f"\nField fit, {label}:\n{fit.head(10).round(3).to_string()}\n{f}")
+            jobs = [(brackets[s], truth, f, 1000, (9, s), len(boards[s])) for s in boards]
+            sims = dict(zip(boards, pool.map(_sim_stats, jobs), strict=True))
+            print(f"Loss {field_loss(sims, real):.1f}")
+            print(fit_table(sims, real).round(4).to_string(index=False))
+
+        score, rank = run_scenario(brackets, truth, fields["default"], n_sims, 1, pool)
+        print(f"\nEntry: real Brier {entry}, simulated {score[:, 0].mean():.4f}")
+        table = summarize_ranks(score, rank)
+        print(f"\nDefault, {len(rank)} worlds\n{(table[SHOW[1:]] * 100).round(3).to_string()}")
+        print(table[["strategy", "brier", "cost", "cost_se"]].round(5).to_string())
+        for k in (*TOPS, N_FIELD // 10):
+            best, odd = split_choice(rank, k)
+            row = summarize_ranks(score[odd], rank[odd]).iloc[best]
+            c = f"top{k}" if k in TOPS else "top10pct"
+            print(
+                f"Best for {c} on the even worlds: {row.strategy}. Odd worlds: "
+                f"{row[c]:.4%} (se {row[f'{c}_se']:.4%}), change {row[f'd_{c}']:+.4%} "
+                f"(se {row[f'd_{c}_se']:.4%}), cost {row.cost:+.5f} (se {row.cost_se:.5f})"
+            )
+        chosen = split_choice(rank, 10)[0]
+        print(f"\nScenarios. Columns `chosen` use {table.strategy[chosen]}, top-10 chance in %.")
+        rows = []
+        for name, (t, f) in scenarios(truth, fields["default"], fields["no skill"]).items():
+            sc, rk = run_scenario(brackets, t, f, n_sims // 4, 2, pool)
+            x = summarize_ranks(sc, rk)
+            best = x.iloc[split_choice(rk, 10)[0]]
+            odd = summarize_ranks(sc[1::2], rk[1::2]).set_index("strategy").loc[best.strategy]
+            a, b = x.iloc[0], x.iloc[chosen]
+            rows.append(
+                {
+                    "scenario": name,
+                    "plain": 100 * a.top10,
+                    "plain_se": 100 * a.top10_se,
+                    "chosen": 100 * b.top10,
+                    "chosen_se": 100 * b.top10_se,
+                    "cost": b.cost,
+                    "plain_top10pct": 100 * a.top10pct,
+                    "chosen_top10pct": 100 * b.top10pct,
+                    "best": best.strategy,
+                    "best_odd": 100 * odd.top10,
+                    "best_odd_se": 100 * odd.top10_se,
+                    "best_cost": odd.cost,
+                }
+            )
+        print(pd.DataFrame(rows).round(4).to_string(index=False))

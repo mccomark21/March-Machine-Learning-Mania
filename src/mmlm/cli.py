@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = argparse.ArgumentParser(prog="mmlm")
     p.add_argument(
-        "command", choices=["download", "backtest", "submit", "validate", "upload", "style"]
+        "command", choices=["download", "backtest", "submit", "validate", "upload", "style", "rank"]
     )
     p.add_argument("--year", type=int, default=None, help="Config year. Default: latest.")
     p.add_argument("--model", default="baseline", choices=sorted(MODELS))
@@ -80,6 +80,9 @@ def main(argv: list[str] | None = None) -> int:
         default="winner2026_model",
         choices=sorted(MODELS),
         help="Style only. The second model to compare with --model, season by season.",
+    )
+    p.add_argument(
+        "--sims", type=int, default=60000, help="Rank only. The number of simulated worlds."
     )
     p.add_argument("--file", type=Path, help="Submission file for validate and upload.")
     p.add_argument("--message", default=None, help="Upload only. The Kaggle submission message.")
@@ -120,6 +123,11 @@ def main(argv: list[str] | None = None) -> int:
         preds = {m: oof_predictions(cfg, raws, MODELS[m]) for m in (a.model, a.other)}
         with pd.option_context("display.width", 200, "display.max_columns", 20):
             print(season_table(preds).round(4).to_string(index=False))
+        return 0
+    if a.command == "rank":
+        from mmlm.analysis.rank import run
+
+        run(cfg, raws, a.sims)
         return 0
     if a.command == "backtest":
         if a.leave_one_season_out and a.holdout_season is not None:
