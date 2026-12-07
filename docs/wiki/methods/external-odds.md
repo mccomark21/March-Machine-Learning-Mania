@@ -35,3 +35,10 @@ Recorded on 2026-12-02 from the research note
 The research note treats the 3rd-place blend as an override. The weights were not fit on
 history, and the odds exist for 2026 only. It is adoptable only if we hold the same odds for
 every backtest season ([overrides](../../research/winners-2026-top10.md#manual-overrides-and-gambling-not-adoptable)).
+
+## 2026-12-06: sources of historical data
+
+Two research notes name and test sources:
+[historical game lines](../../research/historical-game-lines.md) and
+[dated ratings and futures](../../research/dated-ratings-and-futures.md). This supersedes the
+statement above that the research notes name no source of historical odds.
