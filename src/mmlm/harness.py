@@ -134,10 +134,12 @@ def fit_model(model_factory, train: pd.DataFrame, feat_cols: list[str]):
     return m.fit(train[feat_cols], train.y.to_numpy(), **kwargs)
 
 
-def fit_and_score(
+def fit_and_predict(
     model_factory, data: pd.DataFrame, score_season: int, mode: str, game_set: str = ALL_GAMES
-):
-    """Fit one fold and return its Brier score. Return None if the fold has no rows to fit.
+) -> pd.DataFrame | None:
+    """Fit one fold and return season, y and p of each scored game.
+
+    Return None if the fold has no rows to fit.
 
     With game_set NO_FIRST_FOUR, the score leaves out First Four games. Training uses all games.
     """
@@ -149,7 +151,8 @@ def fit_and_score(
         return None
     feat_cols = [c for c in data.columns if c not in NON_FEATURES]
     m = fit_model(model_factory, train, feat_cols)
-    return brier(m.predict(test[feat_cols]), test.y.to_numpy())
+    p = np.asarray(m.predict(test[feat_cols]), dtype=float)
+    return pd.DataFrame({"season": score_season, "y": test.y.to_numpy(), "p": p})
 
 
 def backtest(
@@ -159,6 +162,7 @@ def backtest(
     mode: str = FORWARD,
     holdout_season: int | None = None,
     game_set: str = ALL_GAMES,
+    last_season: int | None = None,
 ) -> dict:
     """Return the Brier score per gender and season.
 
@@ -167,12 +171,21 @@ def backtest(
     With `holdout_season` S, score only S. Train on the backtest seasons before S.
     The features of S come from the pre-cutoff snapshot of S, as for every season.
     With game_set NO_FIRST_FOUR, the scores leave out First Four games.
+    With `last_season` L, drop every backtest season after L before any feature is built.
+    The result also holds `preds`: one frame per gender with season, y and p of each scored
+    game, in the row order of the tournament results.
     """
     if mode not in MODES:
         raise ValueError(f"Unknown backtest mode {mode!r}. Use one of {MODES}.")
     if game_set not in GAME_SETS:
         raise ValueError(f"Unknown game set {game_set!r}. Use one of {GAME_SETS}.")
     pool = cfg.backtest_seasons()
+    if last_season is not None:
+        if holdout_season is not None:
+            raise ValueError("Use holdout_season or last_season, not both.")
+        pool = [s for s in pool if s <= last_season]
+        if not pool:
+            raise ValueError(f"No backtest season is at or before last_season {last_season}.")
     scored = pool
     if holdout_season is not None:
         if mode != FORWARD:
@@ -187,6 +200,7 @@ def backtest(
         pool = earlier + [holdout_season]
     scores: dict[str, dict[int, float]] = {}
     unscored: dict[str, list[int]] = {}
+    preds: dict[str, pd.DataFrame] = {}
     name = model_factory().name
     for gender, raw in raws.items():
         if holdout_season is not None and not (raw.tourney.Season == holdout_season).any():
@@ -202,18 +216,47 @@ def backtest(
         data = pd.concat(frames, ignore_index=True)
         scores[gender] = {}
         unscored[gender] = []
+        folds = []
         for s in scored:
-            score = fit_and_score(factory, data, s, mode, game_set)
-            if score is None:
+            fold = fit_and_predict(factory, data, s, mode, game_set)
+            if fold is None:
                 unscored[gender].append(s)
             else:
-                scores[gender][s] = score
+                scores[gender][s] = brier(fold.p, fold.y)
+                folds.append(fold)
+        if folds:
+            preds[gender] = pd.concat(folds, ignore_index=True)
     return {
         "model": name,
         "mode": mode,
         "game_set": game_set,
         "scores": scores,
         "unscored": unscored,
+        "preds": preds,
+    }
+
+
+def paired_bootstrap(a: pd.DataFrame, b: pd.DataFrame, n_boot: int = 10_000, seed: int = 0) -> dict:
+    """Compare two `preds` frames of `backtest` on identical games. Negative: a is better.
+
+    Return the Brier difference a - b per season, their mean, and a 95% interval. The
+    bootstrap draws games with replacement inside each season, then takes the mean over
+    seasons, as `summarize` does. Raise ValueError if the games differ.
+    """
+    if not a[["season", "y"]].equals(b[["season", "y"]]):
+        raise ValueError("The two prediction frames do not hold the same games.")
+    d = pd.Series(((a.p - a.y) ** 2 - (b.p - b.y) ** 2).to_numpy(), index=a.season.to_numpy())
+    rng = np.random.default_rng(seed)
+    groups = {int(s): g.to_numpy() for s, g in d.groupby(level=0)}
+    draws = [rng.choice(g, (n_boot, len(g))).mean(axis=1) for g in groups.values()]
+    low, high = np.quantile(np.mean(draws, axis=0), [0.025, 0.975])
+    per_season = {s: float(g.mean()) for s, g in groups.items()}
+    return {
+        "per_season": per_season,
+        "diff": float(np.mean(list(per_season.values()))),
+        "low": float(low),
+        "high": float(high),
+        "games": len(d),
     }
 
 

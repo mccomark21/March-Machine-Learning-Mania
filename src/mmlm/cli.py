@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 import zipfile
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         NO_FIRST_FOUR,
         backtest,
         log_result,
+        paired_bootstrap,
         summarize,
         unscored_lines,
     )
@@ -69,6 +71,25 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=None,
         help="Backtest only. Score only this season. Train on the backtest seasons before it.",
+    )
+    p.add_argument(
+        "--last-season",
+        type=int,
+        default=None,
+        help="Backtest only. Leave out every backtest season after this one.",
+    )
+    p.add_argument(
+        "--gender",
+        choices=["M", "W"],
+        default=None,
+        help="Backtest only. Score one gender. Default: every gender in the config.",
+    )
+    p.add_argument(
+        "--compare",
+        default=None,
+        choices=sorted(MODELS),
+        help="Backtest only. Also run this model on the same games, and print the paired "
+        "difference. The log gets one row per model.",
     )
     p.add_argument(
         "--exclude-first-four",
@@ -126,9 +147,20 @@ def main(argv: list[str] | None = None) -> int:
             p.error("Use --holdout-season or --leave-one-season-out, not both.")
         mode = LOSO if a.leave_one_season_out else FORWARD
         game_set = NO_FIRST_FOUR if a.exclude_first_four else ALL_GAMES
-        result = backtest(
-            cfg, raws, factory, mode=mode, holdout_season=a.holdout_season, game_set=game_set
+        if a.last_season is not None and a.holdout_season is not None:
+            p.error("Use --holdout-season or --last-season, not both.")
+        if a.gender:
+            raws = {a.gender: raws[a.gender]}
+        run = partial(
+            backtest,
+            cfg,
+            raws,
+            mode=mode,
+            holdout_season=a.holdout_season,
+            game_set=game_set,
+            last_season=a.last_season,
         )
+        result = run(model_factory=factory)
         for g, d in result["scores"].items():
             for s, v in d.items():
                 print(f"{g} {s}: {v:.5f}")
@@ -137,6 +169,13 @@ def main(argv: list[str] | None = None) -> int:
         print(summarize(result))
         if not a.no_log:
             log_result(cfg, result)
+        if a.compare:
+            other = run(model_factory=MODELS[a.compare])
+            print(a.compare, summarize(other))
+            if not a.no_log:
+                log_result(cfg, other)
+            for g, pred in result["preds"].items():
+                print(g, f"{a.model} minus {a.compare}", paired_bootstrap(pred, other["preds"][g]))
         return 0
     out = Path("submissions") / str(cfg.year) / f"{a.model}.csv"
     write_submission(cfg, raws, factory, out)

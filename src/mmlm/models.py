@@ -33,6 +33,7 @@ from mmlm.features import (
     seed_number,
 )
 from mmlm.harness import brier, check_train_seasons
+from mmlm.market import market_rating, market_rating_prior, market_rating_prior_hl30
 from mmlm.ratings import (
     MarginParams,
     elo_carryover,
@@ -864,6 +865,56 @@ def combo_v4() -> GenderSplitModel:
     return combo_v4_variant("combo_v4")
 
 
+# market_v1: combo_v1 plus a team rating from the men's point spreads. The women's side is
+# the same as in combo_v1. The variants were written down before any of them was scored.
+# Each value is (rating builder, add the rating to the XGBoost component too).
+MARKET_VARIANTS = {
+    "lr": (market_rating, False),
+    "both": (market_rating, True),
+    "prior_lr": (market_rating_prior, False),
+    "prior_hl30_lr": (market_rating_prior_hl30, False),
+}
+
+
+def market_blend(key: str) -> BlendModel:
+    """The men's blend of combo_v1 with one market rating added."""
+    rating, in_margin = MARKET_VARIANTS[key]
+
+    def logistic():
+        m = ratings_v2_sym()
+        return CalibratedLogistic(name=f"{m.name}_market", builders=[*m.builders, rating])
+
+    def margin():
+        m = margin_ratings_logistic()
+        if in_margin:
+            m.builders = [*m.builders, rating]
+        return m
+
+    return BlendModel(name=f"blend_market_{key}", components=(logistic, margin))
+
+
+def market_fixed(key: str) -> GenderSplitModel:
+    return GenderSplitModel(
+        name=f"market_{key}",
+        by_gender={"M": partial(market_blend, key), "W": womens_margin_cal},
+    )
+
+
+def market_v1() -> GenderSplitModel:
+    """Men: ForwardSelect among the combo_v1 blend and each market variant."""
+    candidates = {"base": blend_sym_margin_ratings}
+    candidates.update({k: partial(market_blend, k) for k in MARKET_VARIANTS})
+    return GenderSplitModel(
+        name="market_v1",
+        by_gender={
+            "M": lambda: ForwardSelect(
+                name="market_v1_M", candidates=candidates, calibrations=(CAL_NONE,)
+            ),
+            "W": womens_margin_cal,
+        },
+    )
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -898,6 +949,8 @@ MODELS = {
     "combo_v3_prob": lambda: combo_v3_variant("combo_v3_prob", (SPACE_PROB,)),
     "combo_v3_logit": lambda: combo_v3_variant("combo_v3_logit", (SPACE_LOGIT,)),
     "combo_v4": combo_v4,
+    "market_v1": market_v1,
+    **{f"market_{k}": partial(market_fixed, k) for k in MARKET_VARIANTS},
     **{
         f"combo_v4_no_{k}": partial(combo_v4_variant, f"combo_v4_no_{k}", frozenset(V4_IDEAS) - {k})
         for k in V4_IDEAS

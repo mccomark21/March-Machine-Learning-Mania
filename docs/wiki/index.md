@@ -28,6 +28,7 @@ Do not write "currently" about code without a date and a commit.
 - [combo_v2](experiments/combo-v2.md): combo_v1 plus quality-win points, forward-only isotonic calibration, and a women's logistic + XGBoost blend, chosen by nested forward selection. No gain: mean Brier 0.16582 (men 0.18856, women 0.14307), 2026-12-02 (`1652558`).
 - [combo_v3](experiments/combo-v3.md): per-gender nested blend of combo_v1 and winner2026_model, in probability or log-odds space. No gain: mean Brier 0.16602 (men 0.18871, women 0.14334), 2026-12-02 (`bcd3064`).
 - [combo_v4](experiments/combo-v4.md): combo_v1 plus GLM quality, Colley, SRS, overtime scaling, nested time decay, seed averaging, and nested backward elimination, chosen by nested forward selection, with a 6-idea ablation. No gain: mean Brier 0.16631 (men 0.18886, women 0.14377), 2026-12-02 (`38a9049`).
+- [Market ratings](experiments/market-ratings.md): team ratings from men's regular-season point spreads, added to combo_v1 by nested forward selection. No gain: men's Brier 0.19674 vs. 0.19512 on 2016-2023, difference +0.0016 (95% interval -0.0005 to +0.0038), 2026-12-06 (`3a75edc`).
 
 ## Targets and plans
 

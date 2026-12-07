@@ -38,6 +38,11 @@ genders:
     teams: MTeams.csv
     massey: MMasseyOrdinals.csv
     conferences: MTeamConferences.csv
+    # ESPN point spreads, for a private backtest only. The path is relative to the raw
+    # data folder. Do not commit or redistribute the file.
+    spreads: ../../external/espn_spreads.parquet
+    team_spellings: MTeamSpellings.csv
+    season_dates: MSeasons.csv
   W:
     regular_season: WRegularSeasonCompactResults.csv
     regular_season_detailed: WRegularSeasonDetailedResults.csv
