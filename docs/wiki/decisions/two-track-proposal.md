@@ -51,3 +51,12 @@ staff set these rules:
 1. Read `robots.txt` and the terms of a site before any other request to it.
 2. Set a request limit and a delay in every script that calls a site.
 3. Stop at the first 403 or 429.
+
+## 2026-12-06: two data sources approved for private tests
+
+On 2026-12-06 the user approved private use of two data sources for two tests:
+
+1. The Kaggle closing-odds dataset, for the [round 1 lines](../experiments/round1-lines.md) test.
+2. The ESPN player box scores, for the player availability test.
+
+Do not redistribute the data. The rights need a new review before any 2027 entry.

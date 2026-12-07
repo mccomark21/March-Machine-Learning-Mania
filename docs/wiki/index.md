@@ -5,6 +5,7 @@ Do not write "currently" about code without a date and a commit.
 
 ## Decisions
 
+- [2027 entry](decisions/2027-entry.md): 2026-12-06, combo_v1 is the 2027 entry, the feature search stops, and the work left.
 - [No-leak policy](decisions/no-leak-policy.md): the Selection Sunday cutoff and how the code enforces it.
 - [Kaggle uploads](decisions/kaggle-uploads.md) â€” 2026-12-02: standing approval for 2026 late submissions, and its conditions.
 - [Two tracks](decisions/two-track-proposal.md): proposed 2026-12-02, approved 2026-12-06. A strict benchmark track, and a 2027 track that allows pre-deadline market data and a variance strategy.
