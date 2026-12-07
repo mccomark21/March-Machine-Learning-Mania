@@ -8,7 +8,8 @@ A SeasonSnapshot for season S holds:
 - ranking rows (Massey ordinals) of season S with RankingDayNum < ranking_cutoff, plus
   complete ranking rows of seasons before S,
 - the conference of each team in season S. The conferences are fixed before the season
-  starts, so they hold no game result.
+  starts, so they hold no game result,
+- player box scores of season S with DayNum < cutoff, if the data has them.
 
 The game cutoff keeps DayNum <= 132 (Selection Sunday). The ranking cutoff is the first
 tournament DayNum (134), so it keeps the final pre-tournament ranks at RankingDayNum 133.
@@ -41,6 +42,7 @@ class SeasonSnapshot:
     _massey: pd.DataFrame | None = None
     _regular_season_detailed: pd.DataFrame | None = None
     _conferences: pd.DataFrame | None = None
+    _player_box: pd.DataFrame | None = None
 
     # Each accessor returns a copy, so a builder cannot change the shared frames.
     @property
@@ -76,9 +78,15 @@ class SeasonSnapshot:
         c = self._conferences
         return None if c is None else c.copy()
 
+    @property
+    def player_box(self) -> pd.DataFrame | None:
+        """Player box scores of the pre-cutoff games of season S, or None if there are none."""
+        p = self._player_box
+        return None if p is None else p.copy()
+
     def check(self) -> None:
         """Raise LeakError if any row breaks the no-leak rule."""
-        for name in ("_regular_season", "_regular_season_detailed"):
+        for name in ("_regular_season", "_regular_season_detailed", "_player_box"):
             rs = getattr(self, name)
             if rs is None or not len(rs):
                 continue
@@ -125,6 +133,10 @@ def make_snapshot(
     if raw.conferences is not None:
         c = raw.conferences
         conferences = c[c.Season == season].reset_index(drop=True)
+    player_box = None
+    if raw.player_box is not None:
+        p = raw.player_box
+        player_box = p[(p.Season == season) & (p.DayNum < cutoff)].reset_index(drop=True)
     snap = SeasonSnapshot(
         season=season,
         gender=raw.gender,
@@ -137,6 +149,7 @@ def make_snapshot(
         _massey=massey,
         _regular_season_detailed=detailed,
         _conferences=conferences,
+        _player_box=player_box,
     )
     snap.check()
     return snap

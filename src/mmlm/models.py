@@ -14,6 +14,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import SplineTransformer, StandardScaler
 from xgboost import XGBRegressor
 
+from mmlm.availability import VARIANTS as AVAILABILITY_VARIANTS
 from mmlm.combo_v4 import (
     NestedSymLogistic,
     colley_rating,
@@ -864,6 +865,54 @@ def combo_v4() -> GenderSplitModel:
     return combo_v4_variant("combo_v4")
 
 
+# combo_v1 plus the share of a team's usual production that is missing. See
+# docs/wiki/experiments/player-availability.md. The feature goes into the logistic model of
+# each gender. The men's XGBoost component stays as it is in combo_v1.
+def _men_avail(key: str) -> BlendModel:
+    base = ratings_v2_sym()
+    return BlendModel(
+        name=f"blend_sym_avail_{key}",
+        components=(
+            lambda: CalibratedLogistic(
+                name=f"ratings_v2_sym_avail_{key}",
+                builders=[*base.builders, AVAILABILITY_VARIANTS[key]],
+            ),
+            margin_ratings_logistic,
+        ),
+    )
+
+
+def _women_avail(key: str) -> CalibratedLogistic:
+    return CalibratedLogistic(
+        name=f"womens_margin_cal_avail_{key}",
+        builders=[seed_number, margin_rating, AVAILABILITY_VARIANTS[key]],
+    )
+
+
+def combo_avail_variant(key: str) -> GenderSplitModel:
+    """combo_v1 with one fixed availability variant. A diagnostic, not a selected model."""
+    return GenderSplitModel(
+        name=f"combo_avail_{key}",
+        by_gender={"M": partial(_men_avail, key), "W": partial(_women_avail, key)},
+    )
+
+
+def combo_avail() -> GenderSplitModel:
+    """Nested forward selection among combo_v1 and the four availability variants."""
+    men = {"base": blend_sym_margin_ratings}
+    women = {"base": womens_margin_cal}
+    for k in AVAILABILITY_VARIANTS:
+        men[k] = partial(_men_avail, k)
+        women[k] = partial(_women_avail, k)
+    return GenderSplitModel(
+        name="combo_avail",
+        by_gender={
+            g: partial(ForwardSelect, f"combo_avail_{g}", c, calibrations=(CAL_NONE,))
+            for g, c in (("M", men), ("W", women))
+        },
+    )
+
+
 MODELS = {
     "baseline": baseline,
     "ratings": ratings_model,
@@ -902,4 +951,6 @@ MODELS = {
         f"combo_v4_no_{k}": partial(combo_v4_variant, f"combo_v4_no_{k}", frozenset(V4_IDEAS) - {k})
         for k in V4_IDEAS
     },
+    "combo_avail": combo_avail,
+    **{f"combo_avail_{k}": partial(combo_avail_variant, k) for k in AVAILABILITY_VARIANTS},
 }
